@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>우리팀 야구 중계</title>
+<title>본리초 야구 중계</title>
 <meta name="claude:search" content="학부모가 휴대폰으로 유소년 야구 경기를 SOOP에 중계하도록 돕는 웹앱입니다. 중계 방식 고르기, 단계별 준비 안내, 팀과 선수 명단 설정, 큰 버튼 점수 조작 화면, 방송 화면에 얹는 투명 배경 점수판을 담고 있습니다. 야구장 잔디색과 흙색을 쓴 모바일 화면으로, 스코어보드 오버레이와 경기 기록판 역할을 합니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -339,7 +339,7 @@ body.coverpage #boardStrip,body.coverpage #bdMeta{display:none!important}
 <section class="view" id="v-home">
   <div class="hero">
     <div class="wrap">
-      <div class="hbtools"><button class="hlink" data-go="practice">집에서 연습하기</button><span class="hsep" aria-hidden="true">·</span><button class="hlink" data-go="team">팀 설정</button><button class="themesw" data-theme-toggle role="switch" aria-checked="false" aria-label="어두운 화면"><i aria-hidden="true">☾</i><i aria-hidden="true">☀</i><b></b></button></div><div class="herobar"><h1>우리팀 야구 중계 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff"/><path d="M6.2 4.6c2.4 2 3.4 4.6 3.4 7.4s-1 5.4-3.4 7.4M17.8 4.6c-2.4 2-3.4 4.6-3.4 7.4s1 5.4 3.4 7.4" fill="none" stroke="#e5483b" stroke-width="1.6" stroke-dasharray="1.6 1.4"/></svg></h1></div>
+      <div class="hbtools"><button class="hlink" data-go="practice">집에서 연습하기</button><span class="hsep" aria-hidden="true">·</span><button class="hlink" data-go="team">팀 설정</button><button class="themesw" data-theme-toggle role="switch" aria-checked="false" aria-label="어두운 화면"><i aria-hidden="true">☾</i><i aria-hidden="true">☀</i><b></b></button></div><div class="herobar"><h1>본리초 야구 중계 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff"/><path d="M6.2 4.6c2.4 2 3.4 4.6 3.4 7.4s-1 5.4-3.4 7.4M17.8 4.6c-2.4 2-3.4 4.6-3.4 7.4s1 5.4 3.4 7.4" fill="none" stroke="#e5483b" stroke-width="1.6" stroke-dasharray="1.6 1.4"/></svg></h1></div>
       <p>처음 하는 학부모도 순서대로 따라 하면 SOOP으로 경기를 중계할 수 있게 도와드려요.</p>
     </div>
   </div>
@@ -691,7 +691,7 @@ const curPit = g => g && g.rec && g.rec.pit.length ? g.rec.pit[g.rec.pit.length 
 const PC_ACTS = ['ball', 'strike', 'foul', 'out', 'next'];
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const BUILD = '20261218z';
+const BUILD = '20261219a';
 const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
