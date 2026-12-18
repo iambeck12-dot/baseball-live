@@ -425,8 +425,8 @@ const SWATCH = ['#13553a', '#1d4ed8', '#0ea5e9', '#b91c1c', '#ea580c', '#ca8a04'
 // 엠블럼은 폰에서 작게 줄인 그림(data URL)만 받아요
 function okLogo(v) { return typeof v === 'string' && v.length < 60000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : ''; }
 function cleanLib(x) { if (!x || typeof x !== 'object' || !x.name) return null; return {name: String(x.name).slice(0, 30), short: String(x.short || '').slice(0, 5), color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '', logo: okLogo(x.logo)}; }
-// 전국 초등학교 야구부 시작 목록 (2025~2026 대회 기사에서 확인한 팀만. 빠진 팀은 직접 넣으면 저장돼요)
-const SCHOOLS = [['서울', '가동초'], ['서울', '백운초'], ['서울', '갈산초'], ['서울', '학동초'], ['인천', '상인천초'], ['인천', '창영초'], ['인천', '동막초'], ['인천', '숭의초'], ['인천', '축현초'], ['인천', '서화초'], ['경기', '부천북초'], ['경기', '수진초'], ['충청', '석교초'], ['충남', '천안남산초'], ['충남', '공주중동초'], ['대구', '칠성초'], ['대구·경북', '옥산초'], ['대구·경북', '본리초'], ['부산', '수영초'], ['광주', '송정동초'], ['광주', '서석초'], ['광주', '수창초'], ['전북', '전주진북초'], ['전남', '순천남산초']];
+// 전국 초등부(U-12) 팀 108개: 협회 2026 등록 현황 기준 (학교, 클럽, 학교 연계팀, 선발팀). 빠진 팀은 직접 넣으면 저장돼요
+const SCHOOLS = [['서울', '가동초'], ['서울', '갈산초'], ['서울', '강남초'], ['서울', '고명초'], ['서울', '길동초'], ['서울', '남정초'], ['서울', '도곡초'], ['서울', '방배초'], ['서울', '백운초'], ['서울', '봉천초'], ['서울', '사당초'], ['서울', '상일초'], ['서울', '수유초'], ['서울', '역삼초'], ['서울', '영일초'], ['서울', '이수초'], ['서울', '인헌초'], ['서울', '중대초'], ['서울', '청구초'], ['서울', '학동초'], ['서울', '화곡초'], ['서울', '효제초'], ['인천', '남동구BC', '클럽'], ['인천', '동막초'], ['인천', '상인천초'], ['인천', '서구유소년', '클럽'], ['인천', '서화초'], ['인천', '숭의초'], ['인천', '아라유소년야구단', '클럽'], ['인천', '연수구유소년', '클럽'], ['인천', '영종도유소년', '클럽'], ['인천', '유소년B', '클럽'], ['인천', '창영초'], ['인천', '축현초'], ['경기', '관산초'], ['경기', '백마초'], ['경기', '부천북초'], ['경기', '삼일초'], ['경기', '서당초'], ['경기', '소래초'], ['경기', '수원신곡초'], ['경기', '수진초'], ['경기', '안양BC', '클럽'], ['경기', '연현초'], ['경기', '용인시BC', '클럽'], ['경기', '용인시기흥BC', '클럽'], ['경기', '의왕부곡초'], ['경기', '파주시유소년', '클럽'], ['경기', '현산초'], ['경기', '희망대초'], ['경기', '히터스베이스볼', '클럽'], ['강원', '강릉중앙초'], ['강원', '소양초'], ['강원', '영랑초'], ['강원', '일산초'], ['대전', '꿈돌이BC', '클럽'], ['대전', '신흥초'], ['대전', '유천초'], ['세종', '세종시유소년', '클럽'], ['충북', '서원초'], ['충북', '석교초'], ['충북', '우암초'], ['충남', '공주중동초'], ['충남', '온양온천초'], ['충남', '천안남산초'], ['충남', '합덕초'], ['광주', '대성초'], ['광주', '서림초'], ['광주', '서석초'], ['광주', '송정동초'], ['광주', '수창초'], ['광주', '학강초'], ['광주', '화정초'], ['전북', '군산남초'], ['전북', '군산신풍초'], ['전북', '진북BC', '클럽'], ['전남', '무안군유소년', '클럽'], ['전남', '순천남산초'], ['전남', '순천북초'], ['전남', '화순초'], ['대구', '남도초'], ['대구', '본리초'], ['대구', '옥산초'], ['대구', '율하초'], ['대구', '칠성초'], ['경북', '대해초'], ['경북', '도산초'], ['부산', '감천초'], ['부산', '기장드림즈BC', '클럽'], ['부산', '대연초'], ['부산', '동일중앙초'], ['부산', '사상BC', '클럽'], ['부산', '수영초'], ['부산', '양정초'], ['울산', '대현초BSC', '학교 연계'], ['울산', '울산BC', '클럽'], ['경남', '거제시공공SC', '클럽'], ['경남', '김해삼성BC', '클럽'], ['경남', '무학BC', '클럽'], ['경남', '밀양시야구스포츠클럽', '클럽'], ['경남', '사파BC', '클럽'], ['경남', '양덕초'], ['경남', '양산시BC', '클럽'], ['경남', '창원BC', '클럽'], ['경남', '함안BSC', '클럽'], ['제주', '신광초'], ['제주', '제주남초'], ['제주', '제주선발', '선발']];
 function em(t) {
   if (!t) return '';
   const lg = okLogo(t.logo);
@@ -536,7 +536,7 @@ const ACT = {
 };
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const BUILD = '20261218n';
+const BUILD = '20261218o';
 const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
@@ -899,13 +899,13 @@ function pickSchool(cb) {
   let q = '';
   const draw = () => {
     const mine = team.lib.filter(x => !q || x.name.includes(q));
-    const list = SCHOOLS.filter(([r, n]) => !q || n.includes(q) || r.includes(q));
+    const list = SCHOOLS.filter(([r, n, k]) => !q || n.includes(q) || r.includes(q) || (k || '').includes(q));
     $('#spList').innerHTML = (mine.length ? `<b style="display:block;margin:6px 0">내가 넣은 팀</b>` + mine.map((x, i) => `<button class="tpick" data-mine="${i}">${em(x)}<span>${esc(x.name)}</span><small>${x.logo ? '엠블럼 있음' : ''}</small></button>`).join('') : '')
-      + `<b style="display:block;margin:10px 0 6px">전국 초등학교 야구부</b>` + (list.length ? list.map(([r, n]) => `<button class="tpick" data-sc="${esc(n)}">${em(libGet(n) || {short: n})}<span>${esc(n)}</span><small>${esc(r)}</small></button>`).join('') : '<p class="small mute">목록에 없어요. 닫고 이름 칸에 직접 써 주세요. 경기를 시작하면 다음부터 여기 "내가 넣은 팀"에 나와요.</p>');
+      + `<b style="display:block;margin:10px 0 6px">전국 초등부 팀 (${list.length})</b>` + (list.length ? list.map(([r, n, k], i) => `${i === 0 || list[i - 1][0] !== r ? `<p class="small mute" style="margin:10px 0 2px">${esc(r)}</p>` : ''}<button class="tpick" data-sc="${esc(n)}">${em(libGet(n) || {short: n})}<span>${esc(n)}</span><small>${esc(k || '')}</small></button>`).join('') : '<p class="small mute">목록에 없어요. 닫고 이름 칸에 직접 써 주세요. 경기를 시작하면 다음부터 여기 "내가 넣은 팀"에 나와요.</p>');
     $$('#spList [data-mine]').forEach(b => b.onclick = () => { closeSheet(); cb(mine[num(b.dataset.mine)]); });
     $$('#spList [data-sc]').forEach(b => b.onclick = () => { closeSheet(); const n = b.dataset.sc; cb(libGet(n) || {name: n, short: n}); });
   };
-  sheet(`<h3>상대팀 고르기</h3><input id="spQ" placeholder="학교 이름이나 지역 검색" autocomplete="off"><p class="small mute" style="margin:6px 0 0">대회 기사에서 확인한 팀부터 넣어 뒀어요. 없는 팀은 이름 칸에 직접 쓰면 돼요.</p><div id="spList" style="max-height:55vh;overflow:auto;margin-top:6px"></div><button data-close style="width:100%;margin-top:8px">닫기</button>`);
+  sheet(`<h3>상대팀 고르기</h3><input id="spQ" placeholder="학교 이름이나 지역 검색" autocomplete="off"><p class="small mute" style="margin:6px 0 0">2026년 협회 등록 초등부 팀이에요. 클럽팀도 있어요. 없는 팀은 이름 칸에 직접 쓰면 돼요.</p><div id="spList" style="max-height:55vh;overflow:auto;margin-top:6px"></div><button data-close style="width:100%;margin-top:8px">닫기</button>`);
   $('#spQ').oninput = e => { q = e.target.value.trim(); draw(); };
   draw();
 }
