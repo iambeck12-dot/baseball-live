@@ -158,6 +158,20 @@ body.boardmode #v-board{display:block;padding:0}
 #v-board .hint{font-size:13px;color:var(--mute);padding:12px}
 body.boardmode #v-board .hint{display:none}
 .sbhide{opacity:0;transition:opacity .4s}
+#coverCard{display:none}
+body.coverpage #boardStrip,body.coverpage #bdMeta{display:none!important}
+body.coverpage #coverCard{display:flex}
+#coverCard{position:fixed;inset:0;flex-direction:column;align-items:center;justify-content:center;gap:2.2vh;text-align:center;color:#fff;padding:6vh 6vw;background:radial-gradient(circle at 50% 40%,#1f6b4a 0%,#0b2a1d 70%,#06170f 100%);font-family:inherit;opacity:0;pointer-events:none;transition:opacity .5s}
+#coverCard.on{opacity:1}
+#coverCard .ct1{font-size:min(9vw,13vh);font-weight:800;letter-spacing:-.02em;line-height:1.1}
+#coverCard .ct2{font-size:min(6vw,9vh);font-weight:800;font-variant-numeric:tabular-nums;display:flex;gap:.5em;align-items:center;justify-content:center;flex-wrap:wrap}
+#coverCard .ct2 i{display:inline-block;width:.5em;height:.5em;border-radius:50%;vertical-align:.08em;margin-right:.25em}
+#coverCard .ct3{font-size:min(3.6vw,5.4vh);opacity:.85}
+.sb.cov{background:rgba(10,20,15,.9)}
+.covbox{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:12px}
+.covbox.on{border-color:#d9534f;background:rgba(217,83,79,.1)}
+.covbox .row{margin-top:8px}
+.covbox button{min-height:42px}
 #bdMeta{font-size:10px;line-height:1;color:#fff;opacity:.55;padding:3px 6px;text-shadow:0 0 2px #000;font-variant-numeric:tabular-nums}
 #bdMeta i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#f5a623;margin-right:4px;vertical-align:1px}
 #bdMeta.ok i{background:#2ecc71}
@@ -295,6 +309,7 @@ body.boardmode #v-board .hint{display:none}
 <section class="view" id="v-board">
   <div class="sbwrap" id="boardStrip"></div>
   <div id="bdMeta"></div>
+  <div id="coverCard" aria-live="polite"></div>
   <div class="hint">이 화면은 중계폰 프리즘 웹 위젯에 넣는 점수판이에요. 배경은 투명하게 나가요. <a href="#home">홈으로</a></div>
 </section>
 
@@ -331,6 +346,7 @@ async function copyText(text, label) {
 
 /* ---------- data ---------- */
 const P = new URLSearchParams(location.search);
+const COVER_PAGE = P.get('cover') === '1'; // 방송 화면 전체를 덮는 가리기 화면 (프리즘 두 번째 웹 위젯)
 const isClaude = () => !!(window.claude && window.claude.use);
 function blankTeam() { return {name: '', short: '', color: '#13553a', innings: 9, players: [], opps: [], soopName: '', soopUrl: '', code: rid(10), t: 0}; }
 function cleanTeam(t) {
@@ -417,7 +433,7 @@ const ACT = {
 };
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const BUILD = '20261218j';
+const BUILD = '20261218k';
 const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
@@ -522,11 +538,11 @@ function connectMq() {
     if (Sync.mq) { const old = Sync.mq; Sync.mq = null; try { old.end(true); } catch (e) {} }
     const c = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {reconnectPeriod: 3000, connectTimeout: 10000, keepalive: 20, clean: true});
     Sync.mq = c; Sync.downSince = Date.now();
-    c.on('connect', () => { if (Sync.mq !== c) return; Sync.downSince = 0; setChip('ok', '연결됨'); c.subscribe(Sync.topic, {qos: 1}); c.subscribe(rtcBase() + '/#', {qos: 0}); c.subscribe(batTopic(), {qos: 0}); if (route === 'board') { batStart(); batPub(); } if (route === 'board') rtcSend('toCtl', {k: 'hello'}); if (Mic.on) micOffer(); if (route === 'control' && live && !live.final && !isPractice()) setTimeout(() => { if (Sync.mq === c && c.connected && route === 'control' && live && !live.final && !isPractice()) publish(live); }, 2500); });
+    c.on('connect', () => { if (Sync.mq !== c) return; Sync.downSince = 0; setChip('ok', '연결됨'); c.subscribe(Sync.topic, {qos: 1}); c.subscribe(rtcBase() + '/#', {qos: 0}); c.subscribe(batTopic(), {qos: 0}); if (route === 'board' && !COVER_PAGE) { batStart(); batPub(); rtcSend('toCtl', {k: 'hello'}); } if (Mic.on) micOffer(); if (route === 'control' && live && !live.final && !isPractice()) setTimeout(() => { if (Sync.mq === c && c.connected && route === 'control' && live && !live.final && !isPractice()) publish(live); }, 2500); });
     c.on('reconnect', () => { if (Sync.mq === c) setChip('loc', '다시 연결 중'); });
     c.on('offline', () => { if (Sync.mq !== c) return; if (!Sync.downSince) Sync.downSince = Date.now(); setChip('err', '연결 끊김'); });
     c.on('close', () => { if (Sync.mq === c && !Sync.downSince) Sync.downSince = Date.now(); });
-    c.on('message', (tp, buf) => { if (Sync.mq !== c) return; let g = null; try { g = JSON.parse(String(buf)); } catch (e) { return; } if (tp === batTopic()) { if (!(route === 'board' && batMine)) applyBat(g); return; } if (tp !== Sync.topic) { onRtc(tp, g); return; } Sync.lastRx = Date.now(); Sync.everRx = true; onRemoteLive(g, true); updMeta(); });
+    c.on('message', (tp, buf) => { if (Sync.mq !== c) return; let g = null; try { g = JSON.parse(String(buf)); } catch (e) { return; } if (tp === batTopic()) { if (!(route === 'board' && (batMine || COVER_PAGE))) applyBat(g); return; } if (tp !== Sync.topic) { onRtc(tp, g); return; } Sync.lastRx = Date.now(); Sync.everRx = true; onRemoteLive(g, true); updMeta(); });
   } catch (e) { setChip('err', '서버 연결 실패'); }
 }
 function mqTick() {
@@ -612,7 +628,7 @@ function beep(silent) {
 async function onRtc(tp, m) {
   if (!m || typeof m !== 'object') return;
   const dir = tp.slice(rtcBase().length + 1);
-  if (dir === 'toBoard' && route === 'board') {
+  if (dir === 'toBoard' && route === 'board' && !COVER_PAGE) {
     if (m.k === 'beep') { beep(false); rtcSend('toCtl', {k: 'beeped'}); return; }
     if (m.k === 'bye') { try { Brd.pc && Brd.pc.close(); } catch (e) {} Brd.pc = null; return; }
     if (m.k === 'offer' && typeof m.sdp === 'string' && m.sdp.length < 20000) {
@@ -685,7 +701,7 @@ function checkBuild() {
   if (isClaude() || route !== 'board' || !location.protocol.startsWith('http')) return;
   fetch(baseUrl() + '?cb=' + Date.now(), {cache: 'no-store'}).then(r => r.text()).then(t => {
     const m = t.match(/const BUILD = '([0-9a-z]+)'/);
-    if (m && m[1] !== BUILD) location.replace(baseUrl() + '?k=' + KEY + '&v=' + m[1] + '#board');
+    if (m && m[1] !== BUILD) location.replace(baseUrl() + '?k=' + KEY + (COVER_PAGE ? '&cover=1' : '') + '&v=' + m[1] + '#board');
   }).catch(() => {});
 }
 setInterval(checkBuild, 60000);
@@ -699,6 +715,7 @@ setTimeout(() => {
 /* ---------- links ---------- */
 function baseUrl() { return isClaude() ? ART_URL : location.origin + location.pathname; }
 function boardUrl() { return isClaude() ? (ART_URL ? ART_URL + '#board' : '') : baseUrl() + '?k=' + KEY + '#board'; }
+function coverUrl() { return isClaude() ? '' : baseUrl() + '?k=' + KEY + '&cover=1#board'; }
 function teamLink() {
   if (isClaude()) return ART_URL;
   const b = btoa(unescape(encodeURIComponent(JSON.stringify(team)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -730,6 +747,22 @@ async function showBoardQR() {
   $('#qrSend').onclick = sendBoard; $('#qrCopy').onclick = copyBoard;
 }
 $('#qrBoardHome').addEventListener('click', showBoardQR);
+async function showCoverQR() {
+  const u = coverUrl();
+  if (!u) { toast('공개 주소에서만 쓸 수 있어요'); return; }
+  const ok = await loadQrLib();
+  let qrHtml = '<p class="small mute">QR을 그리지 못했어요. 아래 보내기나 복사를 써 주세요.</p>';
+  if (ok) { try { const q = qrcode(0, 'M'); q.addData(u); q.make(); qrHtml = '<div style="background:#fff;border-radius:12px;padding:10px;max-width:280px;margin:0 auto">' + q.createSvgTag({cellSize: 6, margin: 2, alt: '가리기 화면 주소 QR'}).replace('<svg ', '<svg style="width:100%;height:auto;display:block" ') + '</div>'; } catch (e) {} }
+  sheet(`<h3>가리기 화면 주소 QR</h3>${qrHtml}<p class="small" style="margin:10px 0 4px">방송하는 폰 카메라로 비춰 주소를 열고, 복사해서 프리즘에 <b>웹 위젯을 하나 더</b> 넣어요. 그 위젯은 <b>방송 화면 전체 크기</b>로 늘려 둬요. 평소에는 투명해서 안 보이고, 가리기를 누를 때만 화면 전체를 덮어요.</p><p class="small mute" style="margin:0 0 10px">점수판 위젯과는 다른 주소예요. 한 번 넣어 두면 다음 경기부터는 다시 안 해도 돼요.</p><div class="row"><button class="primary" id="cvSend">주소 보내기</button><button id="cvCopy">주소 복사</button></div><button data-close style="width:100%;margin-top:8px">닫기</button>`);
+  $('#cvSend').onclick = () => { if (navigator.share) navigator.share({title: '가리기 화면 주소', text: '프리즘 웹 위젯에 붙여넣을 가리기 화면 주소', url: u}).catch(() => {}); else copyText(u, '가리기 화면 주소'); };
+  $('#cvCopy').onclick = () => copyText(u, '가리기 화면 주소');
+}
+function askCover(k) {
+  if (!live || isPractice()) return;
+  sheet(`<h3>방송 화면을 가릴까요?</h3><p>시청자에게 영상 대신 <b>"${esc(COVERS[k])}"</b> 화면이 보여요. 방송은 끊기지 않고 계속 나가요.</p><p class="small mute">화면 전체를 덮으려면 프리즘에 가리기 화면 위젯을 넣어 둬야 해요. 안 넣었으면 점수판 자리에만 "${esc(COVERS[k])}" 문구가 나와요.</p><div class="row"><button class="primary" id="cvYes">가리기</button><button data-close>취소</button></div>`);
+  $('#cvYes').onclick = () => { closeSheet(); if (!live) return; live.cover = {k, at: Date.now()}; commit(); toast('방송 화면을 가렸어요'); };
+}
+function uncover() { if (!live || !live.cover) return; delete live.cover; commit(); toast('가리기를 풀었어요'); }
 function ctlUrl() { return isClaude() ? '' : baseUrl() + '?k=' + KEY + '#control'; }
 async function showJoinQR() {
   const u = ctlUrl();
@@ -752,6 +785,7 @@ function show() {
   if (r === 'control' && (!live || live.final) && !hist.length) r = live && live.final ? 'control' : 'newgame';
   route = r;
   document.body.classList.toggle('boardmode', r === 'board');
+  document.body.classList.toggle('coverpage', r === 'board' && COVER_PAGE);
   $$('.view').forEach(v => v.classList.remove('on'));
   const vid = r === 'practice' ? 'control' : r;
   $('#v-' + vid).classList.add('on');
@@ -762,7 +796,7 @@ function show() {
   if (r === 'team') fillTeam();
   if (r === 'newgame') renderNewGame();
   if (r === 'control' || r === 'practice') renderControl();
-  if (r === 'board') { renderBoard(); rtcSend('toCtl', {k: 'hello'}); }
+  if (r === 'board') { renderBoard(); if (!COVER_PAGE) rtcSend('toCtl', {k: 'hello'}); }
   if (r !== 'board') scrollTo(0, 0);
   keepAwake(r === 'control' || r === 'board' || r === 'practice');
 }
@@ -792,10 +826,22 @@ function stripHtml(g, empty) {
     <div class="bt"><span>${g.final ? esc(`${g.away.short} ${g.r.away} : ${g.r.home} ${g.home.short}`) : who}${extra}</span>${g.talk ? '<span class="talk">● 해설 중</span>' : ''}</div>
   </div>`;
 }
+const COVERS = {end: '경기 종료', pause: '잠시 후 다시 시작', pre: '경기 전 대기'};
+function coverOf(g) { return g && g.cover && COVERS[g.cover.k] ? g.cover.k : ''; }
+function coverHtml(g, k) {
+  const sc = `<span><i style="background:${esc(g.away.color)}"></i>${esc(g.away.short || g.away.name)}</span><span>${num(g.r.away)} : ${num(g.r.home)}</span><span><i style="background:${esc(g.home.color)}"></i>${esc(g.home.short || g.home.name)}</span>`;
+  const vs = `<span><i style="background:${esc(g.away.color)}"></i>${esc(g.away.short || g.away.name)}</span><span>vs</span><span><i style="background:${esc(g.home.color)}"></i>${esc(g.home.short || g.home.name)}</span>`;
+  if (k === 'end') return `<div class="ct1">경기 종료</div><div class="ct2">${sc}</div><div class="ct3">시청해 주셔서 고맙습니다</div>`;
+  if (k === 'pause') return `<div class="ct1">잠시 후 다시 시작해요</div><div class="ct2">${sc}</div><div class="ct3">${num(g.inning, 1)}회${g.half === 'top' ? '초' : '말'} 진행 중</div>`;
+  return `<div class="ct1">곧 경기가 시작돼요</div><div class="ct2">${vs}</div><div class="ct3">조금만 기다려 주세요</div>`;
+}
 function renderBoard() {
-  const el = $('#boardStrip');
-  el.innerHTML = stripHtml(live, (team.short ? team.short + ' 경기 준비 중' : '경기 준비 중') + (isClaude() ? '' : ' · 코드 ' + keyTail()));
-  el.classList.toggle('sbhide', !!(live && live.hidden));
+  const el = $('#boardStrip'), ck = coverOf(live);
+  if (ck) el.innerHTML = `<div class="sb wait cov">${esc(COVERS[ck])}${ck === 'pre' ? '' : esc(` · ${live.away.short} ${num(live.r.away)} : ${num(live.r.home)} ${live.home.short}`)}</div>`;
+  else el.innerHTML = stripHtml(live, (team.short ? team.short + ' 경기 준비 중' : '경기 준비 중') + (isClaude() ? '' : ' · 코드 ' + keyTail()));
+  el.classList.toggle('sbhide', !ck && !!(live && live.hidden));
+  const cc = $('#coverCard');
+  if (cc && COVER_PAGE) { if (ck) cc.innerHTML = coverHtml(live, ck); cc.classList.toggle('on', !!ck); }
   updMeta(); renderBat();
 }
 
@@ -819,6 +865,7 @@ const GUIDES = {
     {ph: 0, dev: [D1], t: '중계폰에 프리즘 라이브 스튜디오를 설치하세요', d: '<p>플레이스토어에서 "PRISM Live Studio"(네이버 프리즘)를 찾아 <b>중계폰에만</b> 설치하고 로그인해요. 무료로 써요.</p><p>조작폰에는 설치할 게 없어요.</p>', fix: ['한글로 안 나오면 영어로 PRISM Live Studio를 검색해요.', '처음 열 때 카메라와 마이크 권한을 허용해요.']},
     {ph: 0, dev: [D1], t: '중계폰 프리즘을 SOOP에 로그인해 연결하세요', d: '<p><b>중계폰</b> 프리즘에서 라이브 방송 준비 화면으로 가요. 방송 모드는 버추얼(VTuber)이 아니라 <b>카메라</b>를 골라요.</p><p>방송할 채널을 고르는 곳에서 <b>SOOP</b>을 골라 팀 SOOP 아이디로 로그인해요. 한 번 연결해 두면 다음 경기부터는 그대로 연결돼 있어요. 스트림키를 넣을 필요가 없고, 프리즘에서 SOOP 채팅과 시청자 수도 볼 수 있어요.</p>', warn: 'SOOP 비밀번호는 프리즘의 SOOP 로그인 화면에만 넣어요. 이 앱에는 넣지 않아요.', test: true, fix: ['SOOP 로그인이 안 되면 같은 곳에서 <b>사용자 지정 RTMP</b>(Custom RTMP)를 골라요. SOOP의 외부장치 방송 설정 > RTMP 설정에서 RTMP 서버 URL을 서버 주소 칸에, 스트림 이름을 스트림 키 칸에 붙여넣어요. 스트림 이름은 비밀번호와 같아서 아무에게도 보내지 마세요.', '채널 목록에 SOOP이 안 보이면 채널 추가나 플랫폼 추가라고 쓰인 곳을 눌러 찾아요.', '로그인할 SOOP 아이디는 방송이 올라갈 팀 방송국 아이디예요.', '무료판은 프리즘 워터마크가 50초마다 10초씩 나오고, 방송 끝에 프리즘 마무리 화면이 붙어요.']},
     {ph: 0, dev: [D2, D1], t: '조작폰 점수판 주소를 중계폰 프리즘에 넣으세요', d: '<p><b>조작폰</b>에서 아래 <b>점수판 QR 보기</b>를 눌러요. <b>중계폰</b> 카메라로 그 QR을 비추면 점수판 주소가 열려요. QR이 안 되면 같은 창의 <b>주소 보내기</b>로 카톡이나 퀵 쉐어로 보내요.</p><p>중계폰에서 열린 주소를 복사하고, 프리즘 방송 준비 화면을 왼쪽으로 밀어 <b>마이 스튜디오</b>에서 <b>위젯</b>, <b>웹</b>을 차례로 골라 붙여넣어요. 점수판을 화면 위쪽으로 끌어 크기를 맞추고, 프리즘 워터마크 자리와 겹치지 않게 둬요.</p><p>점수판 주소는 팀 코드로 정해져서 매 경기 같아요. 한 번 넣어 두면 다음 경기부터는 이 단계를 건너뛰어요.</p>', act: 'qrBoard', test: true, fix: ['점수판에 나오는 코드 네 자리와 조작 화면 위쪽 연결됨 옆 네 자리가 같아야 해요. 다르면 조작폰에서 주소를 다시 보내 위젯을 바꿔요.', '점수가 안 바뀌면 중계폰 크롬에서 받은 주소를 열어 봐요. 크롬에서는 바뀌는데 프리즘에서만 안 바뀌면 캡처해 알려 주세요.', '점수판 뒤가 까맣거나 하얗게 나오면 화면을 캡처해 두고 알려 주세요.']},
+    {ph: 0, dev: [D2, D1], t: '원하면 방송 화면 가리기 위젯도 넣으세요', d: '<p>경기 전, 쉬는 시간, 경기 끝에 영상 대신 "경기 종료" 같은 화면을 띄우고 싶을 때 써요. 방송은 끊기지 않고 시청자에게만 가려져 보여요.</p><p><b>조작폰</b>에서 아래 <b>가리기 화면 QR 보기</b>를 누르고, <b>중계폰 카메라</b>로 비춰 열린 주소를 복사해요. 프리즘 <b>마이 스튜디오</b>에서 <b>위젯</b>, <b>웹</b>을 골라 붙여넣고, 이번에는 위젯을 <b>방송 화면 전체 크기</b>로 늘려요. 평소엔 투명해서 안 보여요.</p><p>경기 중에는 점수 조작 화면의 <b>방송 화면 가리기</b>에서 고르고, 한 번 더 확인을 누르면 가려져요. <b>가리기 해제</b>로 다시 영상이 나와요.</p>', act: 'qrCover', test: true, fix: ['비공개 테스트 방송에서 경기 전 대기를 눌러 SOOP 화면이 덮이는지, 해제하면 돌아오는지 봐요.', '프리즘이 위젯을 하나 더 넣지 못하게 하면 이 단계는 건너뛰어요. 그래도 가리기를 누르면 점수판 자리에 문구가 나와요.', '화면 일부만 덮이면 가리기 위젯 크기를 화면 끝까지 더 늘려요.']},
     {ph: 0, dev: [D1, D2], t: '중계폰을 설정하고 30분 리허설하세요', d: '<p>중계폰에서 프리즘의 배터리 사용을 "제한 없음"으로 바꾸고, 절전 모드를 끄고, 화면 꺼짐 시간을 가장 길게 해요.</p><p>그다음 30분짜리 비공개 테스트 방송을 하면서 조작폰으로 점수를 누르고, 그 사이 조작폰으로 전화도 받고 다른 앱도 써 봐요. SOOP 다시보기에서 영상, 소리, 점수판이 끝까지 이어지고 누른 점수가 바로 바뀌면 통과예요.</p>', test: true, fix: ['조작폰으로 전화를 받을 때 방송이 끊기면 중계폰에 데이터 함께쓰기 유심을 넣는 방법이 있어요.', '중간에 방송이 멈추면 중계폰 화면이 꺼지지 않았는지, 프리즘이 앞에 떠 있는지 확인해요.']},
     {ph: 1, dev: [D1], t: '삼각대를 세우세요', d: '<p>백네트 뒤 높은 곳이나 1루·3루 쪽 관중석 위쪽에 삼각대를 세워요. 홈플레이트와 내야가 한 화면에 들어오게 가로로 고정해요.</p><p>그물이 렌즈에 닿지 않게 30cm 이상 떨어뜨려요.</p>', fix: ['그물에 초점이 맞으면 렌즈를 그물에 바짝 붙이거나 더 멀리 떨어뜨려 봐요.', '햇빛이 렌즈에 바로 들어오지 않는 쪽을 골라요.']},
     {ph: 1, dev: [D2, D1], t: '조작폰의 핫스팟을 켜고 중계폰을 연결하세요', d: '<p>조작폰 핫스팟을 켜고, 중계폰 와이파이에서 조작폰 핫스팟을 골라요.</p><p>중계폰에 데이터 함께쓰기 유심을 넣으면 핫스팟 없이 중계폰 혼자 인터넷을 써요. 요금제마다 달라서 통신사에 확인해야 해요.</p>', test: true, fix: ['중계폰이 핫스팟을 못 찾으면 조작폰 핫스팟 이름과 비밀번호를 다시 확인해요.', '야구장 전파가 약하면 조작폰을 관중석 위쪽으로 옮겨 봐요.']},
@@ -833,6 +880,7 @@ const GUIDES = {
     {ph: 0, dev: [D1], t: '중계폰에 프리즘 라이브 스튜디오를 설치하세요', d: '<p>플레이스토어에서 "PRISM Live Studio"(네이버 프리즘)를 찾아 <b>중계폰에만</b> 설치하고 로그인해요. 무료로 써요.</p><p>조작폰에는 설치할 게 없어요.</p>', fix: ['한글로 안 나오면 영어로 PRISM Live Studio를 검색해요.', '처음 열 때 카메라와 마이크 권한을 허용해요.']},
     {ph: 0, dev: [D1], t: '중계폰 프리즘을 SOOP에 로그인해 연결하세요', d: '<p><b>중계폰</b> 프리즘에서 라이브 방송 준비 화면으로 가요. 방송 모드는 버추얼(VTuber)이 아니라 <b>카메라</b>를 골라요.</p><p>방송할 채널을 고르는 곳에서 <b>SOOP</b>을 골라 팀 SOOP 아이디로 로그인해요. 한 번 연결해 두면 다음 경기부터는 그대로 연결돼 있어요. 스트림키를 넣을 필요가 없고, 프리즘에서 SOOP 채팅과 시청자 수도 볼 수 있어요.</p>', warn: 'SOOP 비밀번호는 프리즘의 SOOP 로그인 화면에만 넣어요. 이 앱에는 넣지 않아요.', test: true, fix: ['SOOP 로그인이 안 되면 같은 곳에서 <b>사용자 지정 RTMP</b>(Custom RTMP)를 골라요. SOOP의 외부장치 방송 설정 > RTMP 설정에서 RTMP 서버 URL을 서버 주소 칸에, 스트림 이름을 스트림 키 칸에 붙여넣어요. 스트림 이름은 비밀번호와 같아서 아무에게도 보내지 마세요.', '채널 목록에 SOOP이 안 보이면 채널 추가나 플랫폼 추가라고 쓰인 곳을 눌러 찾아요.', '로그인할 SOOP 아이디는 방송이 올라갈 팀 방송국 아이디예요.', '무료판은 프리즘 워터마크가 50초마다 10초씩 나오고, 방송 끝에 프리즘 마무리 화면이 붙어요.']},
     {ph: 0, dev: [D2, D1], t: '조작폰 점수판 주소를 중계폰 프리즘에 넣으세요', d: '<p><b>조작폰</b>에서 아래 <b>점수판 QR 보기</b>를 눌러요. <b>중계폰</b> 카메라로 그 QR을 비추면 점수판 주소가 열려요. QR이 안 되면 같은 창의 <b>주소 보내기</b>로 카톡이나 퀵 쉐어로 보내요.</p><p>중계폰에서 열린 주소를 복사하고, 프리즘 방송 준비 화면을 왼쪽으로 밀어 <b>마이 스튜디오</b>에서 <b>위젯</b>, <b>웹</b>을 차례로 골라 붙여넣어요. 점수판을 화면 위쪽으로 끌어 크기를 맞추고, 프리즘 워터마크 자리와 겹치지 않게 둬요.</p><p>점수판 주소는 팀 코드로 정해져서 매 경기 같아요. 한 번 넣어 두면 다음 경기부터는 이 단계를 건너뛰어요.</p>', act: 'qrBoard', test: true, fix: ['점수판에 나오는 코드 네 자리와 조작 화면 위쪽 연결됨 옆 네 자리가 같아야 해요. 다르면 조작폰에서 주소를 다시 보내 위젯을 바꿔요.', '점수가 안 바뀌면 중계폰 크롬에서 받은 주소를 열어 봐요. 크롬에서는 바뀌는데 프리즘에서만 안 바뀌면 캡처해 알려 주세요.', '점수판 뒤가 까맣거나 하얗게 나오면 화면을 캡처해 두고 알려 주세요.']},
+    {ph: 0, dev: [D2, D1], t: '원하면 방송 화면 가리기 위젯도 넣으세요', d: '<p>경기 전, 쉬는 시간, 경기 끝에 영상 대신 "경기 종료" 같은 화면을 띄우고 싶을 때 써요. 방송은 끊기지 않고 시청자에게만 가려져 보여요.</p><p><b>조작폰</b>에서 아래 <b>가리기 화면 QR 보기</b>를 누르고, <b>중계폰 카메라</b>로 비춰 열린 주소를 복사해요. 프리즘 <b>마이 스튜디오</b>에서 <b>위젯</b>, <b>웹</b>을 골라 붙여넣고, 이번에는 위젯을 <b>방송 화면 전체 크기</b>로 늘려요. 평소엔 투명해서 안 보여요.</p><p>경기 중에는 점수 조작 화면의 <b>방송 화면 가리기</b>에서 고르고, 한 번 더 확인을 누르면 가려져요. <b>가리기 해제</b>로 다시 영상이 나와요.</p>', act: 'qrCover', test: true, fix: ['비공개 테스트 방송에서 경기 전 대기를 눌러 SOOP 화면이 덮이는지, 해제하면 돌아오는지 봐요.', '프리즘이 위젯을 하나 더 넣지 못하게 하면 이 단계는 건너뛰어요. 그래도 가리기를 누르면 점수판 자리에 문구가 나와요.', '화면 일부만 덮이면 가리기 위젯 크기를 화면 끝까지 더 늘려요.']},
     {ph: 0, dev: [D2, D1], t: '해설 소리가 방송에 들어가는지 먼저 시험하세요', d: '<p>중계폰 프리즘에 점수판 위젯을 넣은 채로 비공개 테스트 방송을 켜요. 조작폰 점수 조작 화면 아래쪽의 <b>점수판 시험음</b>을 눌러 "삐" 소리가 SOOP 방송에서 들리는지 들어 봐요.</p><p>들리면 <b>해설 마이크 켜기</b>를 누르고 마이크 권한을 허용한 뒤 조작폰에 대고 말해 봐요. 상태가 "점수판으로 해설 나가는 중"이 되고, 몇 초 뒤 방송에 목소리가 들리면 통과예요.</p>', act: 'control', test: true, fix: ['시험음이 방송에서 안 들리면 프리즘 웹 위젯이 점수판 소리를 방송에 넣지 않는 거예요. 이때는 블루투스 이어폰을 중계폰에 연결해 해설해요.', '중계폰 점수판 왼쪽 아래에 "해설 소리 켜기" 단추가 보이면 중계폰에서 한 번 눌러요.', '해설이 중계폰 스피커로도 크게 나와 울리면 중계폰 소리 크기를 낮춰 봐요.', '상태가 "점수판 찾는 중"에서 안 바뀌면 두 폰이 같은 핫스팟에 있는지, 점수판 코드 네 자리가 같은지 봐요.']},
     {ph: 0, dev: [D1, D2], t: '중계폰을 설정하고 30분 리허설하세요', d: '<p>중계폰에서 프리즘의 배터리 사용을 "제한 없음"으로 바꾸고, 절전 모드를 끄고, 화면 꺼짐 시간을 가장 길게 해요.</p><p>그다음 30분짜리 비공개 테스트 방송을 하면서 조작폰으로 점수를 누르면서 해설 마이크로 계속 말해 봐요. SOOP 다시보기에서 영상, 야구장 소리, 해설, 점수판이 끝까지 이어지고 누른 점수가 바로 바뀌면 통과예요.</p>', test: true, fix: ['조작폰으로 전화를 받을 때 방송이 끊기면 중계폰에 데이터 함께쓰기 유심을 넣는 방법이 있어요.', '중간에 방송이 멈추면 중계폰 화면이 꺼지지 않았는지, 프리즘이 앞에 떠 있는지 확인해요.']},
     {ph: 1, dev: [D1], t: '삼각대를 세우세요', d: '<p>백네트 뒤 높은 곳이나 1루·3루 쪽 관중석 위쪽에 삼각대를 세워요. 홈플레이트와 내야가 한 화면에 들어오게 가로로 고정해요.</p><p>그물이 렌즈에 닿지 않게 30cm 이상 떨어뜨려요.</p>', fix: ['그물에 초점이 맞으면 렌즈를 그물에 바짝 붙이거나 더 멀리 떨어뜨려 봐요.', '햇빛이 렌즈에 바로 들어오지 않는 쪽을 골라요.']},
@@ -849,6 +897,7 @@ const GUIDES = {
     {ph: 0, dev: [D4], t: '방송폰에 프리즘 라이브 스튜디오를 설치하세요', d: '<p>플레이스토어에서 "PRISM Live Studio"(네이버 프리즘)를 찾아 <b>방송폰에만</b> 설치하고 로그인해요. 무료로 써요.</p><p>점수폰에는 설치할 게 없어요. 크롬으로 이 앱만 열면 돼요.</p>', fix: ['한글로 안 나오면 영어로 PRISM Live Studio를 검색해요.', '처음 열 때 카메라와 마이크 권한을 허용해요.']},
     {ph: 0, dev: [D4], t: '방송폰 프리즘을 SOOP에 로그인해 연결하세요', d: '<p><b>방송폰</b> 프리즘에서 라이브 방송 준비 화면으로 가요. 방송 모드는 버추얼(VTuber)이 아니라 <b>카메라</b>를 골라요.</p><p>방송할 채널을 고르는 곳에서 <b>SOOP</b>을 골라 팀 SOOP 아이디로 로그인해요. 한 번 연결해 두면 다음 경기부터는 그대로 연결돼 있어요. 스트림키를 넣을 필요가 없고, 프리즘에서 SOOP 채팅과 시청자 수도 볼 수 있어요.</p>', warn: 'SOOP 비밀번호는 프리즘의 SOOP 로그인 화면에만 넣어요. 이 앱에는 넣지 않아요.', test: true, fix: ['SOOP 로그인이 안 되면 같은 곳에서 <b>사용자 지정 RTMP</b>(Custom RTMP)를 골라요. SOOP의 외부장치 방송 설정 > RTMP 설정에서 RTMP 서버 URL을 서버 주소 칸에, 스트림 이름을 스트림 키 칸에 붙여넣어요. 스트림 이름은 비밀번호와 같아서 아무에게도 보내지 마세요.', '채널 목록에 SOOP이 안 보이면 채널 추가나 플랫폼 추가라고 쓰인 곳을 눌러 찾아요.', '로그인할 SOOP 아이디는 방송이 올라갈 팀 방송국 아이디예요.', '방송폰에 이미 SOOP 앱이 있어도 괜찮아요. 방송은 프리즘으로 해요.', '무료판은 프리즘 워터마크가 50초마다 10초씩 나오고, 방송 끝에 프리즘 마무리 화면이 붙어요.']},
     {ph: 0, dev: [D5, D4], t: '점수폰 점수판 주소를 방송폰 프리즘에 넣으세요', d: '<p><b>점수폰</b>에서 아래 <b>점수판 QR 보기</b>를 눌러요. <b>방송폰</b> 카메라로 그 QR을 비추면 점수판 주소가 열려요. QR이 안 되면 같은 창의 <b>주소 보내기</b>로 카톡이나 퀵 쉐어로 보내요.</p><p>방송폰에서 열린 주소를 복사하고, 프리즘 방송 준비 화면을 왼쪽으로 밀어 <b>마이 스튜디오</b>에서 <b>위젯</b>, <b>웹</b>을 차례로 골라 붙여넣어요. 점수판을 화면 위쪽으로 끌어 크기를 맞추고, 프리즘 워터마크 자리와 겹치지 않게 둬요.</p><p>점수판 주소는 팀 코드로 정해져서 매 경기 같아요. 한 번 넣어 두면 다음 경기부터는 이 단계를 건너뛰어요.</p>', act: 'qrBoard', test: true, fix: ['점수판에 나오는 코드 네 자리와 조작 화면 위쪽 연결됨 옆 네 자리가 같아야 해요. 다르면 점수폰에서 주소를 다시 보내 위젯을 바꿔요.', '점수가 안 바뀌면 방송폰 크롬에서 받은 주소를 열어 봐요. 크롬에서는 바뀌는데 프리즘에서만 안 바뀌면 캡처해 알려 주세요.', '점수판 뒤가 까맣거나 하얗게 나오면 화면을 캡처해 두고 알려 주세요.']},
+    {ph: 0, dev: [D5, D4], t: '원하면 방송 화면 가리기 위젯도 넣으세요', d: '<p>경기 전, 쉬는 시간, 경기 끝에 영상 대신 "경기 종료" 같은 화면을 띄우고 싶을 때 써요. 방송은 끊기지 않고 시청자에게만 가려져 보여요.</p><p><b>점수폰</b>에서 아래 <b>가리기 화면 QR 보기</b>를 누르고, <b>방송폰 카메라</b>로 비춰 열린 주소를 복사해요. 프리즘 <b>마이 스튜디오</b>에서 <b>위젯</b>, <b>웹</b>을 골라 붙여넣고, 이번에는 위젯을 <b>방송 화면 전체 크기</b>로 늘려요. 평소엔 투명해서 안 보여요.</p><p>경기 중에는 점수 조작 화면의 <b>방송 화면 가리기</b>에서 고르고, 한 번 더 확인을 누르면 가려져요. <b>가리기 해제</b>로 다시 영상이 나와요.</p>', act: 'qrCover', test: true, fix: ['비공개 테스트 방송에서 경기 전 대기를 눌러 SOOP 화면이 덮이는지, 해제하면 돌아오는지 봐요.', '프리즘이 위젯을 하나 더 넣지 못하게 하면 이 단계는 건너뛰어요. 그래도 가리기를 누르면 점수판 자리에 문구가 나와요.', '화면 일부만 덮이면 가리기 위젯 크기를 화면 끝까지 더 늘려요.']},
     {ph: 0, dev: [D4, D5], t: '방송폰을 설정하고 30분 리허설하세요', d: '<p>방송폰에서 프리즘의 배터리 사용을 "제한 없음"으로 바꾸고, 절전 모드를 끄고, 화면 꺼짐 시간을 가장 길게 해요. 경기 중에 전화나 알림이 방송을 끊지 않게 <b>방해 금지</b>를 켜요.</p><p>그다음 30분짜리 비공개 테스트 방송을 하면서 점수폰으로 점수를 눌러 봐요. SOOP 다시보기에서 영상, 소리, 점수판이 끝까지 이어지고 누른 점수가 바로 바뀌면 통과예요.</p>', test: true, fix: ['중간에 방송이 멈추면 방송폰 화면이 꺼지지 않았는지, 프리즘이 앞에 떠 있는지 확인해요.', '방송폰이 본인 폰이면 경기 중 전화가 와도 받지 않아요. 받으면 방송이 끊길 수 있어요.']},
     {ph: 1, dev: [D4], t: '삼각대를 세우세요', d: '<p>백네트 뒤 높은 곳이나 1루·3루 쪽 관중석 위쪽에 삼각대를 세워요. 홈플레이트와 내야가 한 화면에 들어오게 가로로 고정해요.</p><p>그물이 렌즈에 닿지 않게 30cm 이상 떨어뜨려요.</p>', fix: ['그물에 초점이 맞으면 렌즈를 그물에 바짝 붙이거나 더 멀리 떨어뜨려 봐요.', '햇빛이 렌즈에 바로 들어오지 않는 쪽을 골라요.']},
     {ph: 1, dev: [D5], t: '점수폰에서 오늘 경기를 만드세요', d: '<p>점수폰 크롬에서 이 앱을 열고 상대팀, 장소, 선공·후공을 고르면 방송폰 화면의 점수판에 바로 떠요.</p>', act: 'newgame', fix: ['방송폰 점수판이 안 바뀌면 두 폰이 모두 인터넷에 연결돼 있는지 확인해요.', '점수판의 코드 네 자리와 점수폰 조작 화면의 네 자리가 같은지 봐요.']},
@@ -905,7 +954,7 @@ function renderGuide() {
   $('#gTitle').textContent = G.name;
   const devs = gs.m === 'm2' ? [D4, D5] : gs.m === 'm2s' ? [D4] : gs.m === 'm3' ? [D1, D3, D2] : [D1, D2];
   const homeN = G.steps.filter(x => x.ph === 0).length;
-  const actBtn = {copyBoard: '점수판 주소 복사', sendBoard: '점수판 주소 보내기', qrBoard: '점수판 QR 보기', qrJoin: '다른 폰도 점수 누르기 QR', newgame: '오늘 경기 만들기', msg: '단톡방 안내 문구 복사', control: '점수 조작 화면 열기', after: '끝난 뒤 점검표 보기', lineup: '점수판에 넣을 팀 정보 보기'}[s.act];
+  const actBtn = {copyBoard: '점수판 주소 복사', sendBoard: '점수판 주소 보내기', qrBoard: '점수판 QR 보기', qrJoin: '다른 폰도 점수 누르기 QR', qrCover: '가리기 화면 QR 보기', newgame: '오늘 경기 만들기', msg: '단톡방 안내 문구 복사', control: '점수 조작 화면 열기', after: '끝난 뒤 점검표 보기', lineup: '점수판에 넣을 팀 정보 보기'}[s.act];
   $('#gBody').innerHTML = `
     <div class="small mute" style="margin-top:4px">${s.ph === 0 ? `집에서 한 번만 (1~${homeN}단계)` : `경기 날 (${homeN + 1}~${N}단계)`}</div>
     <div style="display:flex;justify-content:space-between;align-items:baseline"><b>${gs.i + 1} / ${N}</b>${s.test ? '<span class="tag">시험 필요</span>' : ''}</div>
@@ -932,6 +981,7 @@ function doAct(a) {
   if (a === 'sendBoard') sendBoard();
   if (a === 'qrBoard') showBoardQR();
   if (a === 'qrJoin') showJoinQR();
+  if (a === 'qrCover') showCoverQR();
   else if (a === 'newgame') go('newgame');
   else if (a === 'control') go('control');
   else if (a === 'after') go('after');
@@ -1075,6 +1125,7 @@ function renderControl() {
     ${isPractice() ? '<div class="notice">연습 모드예요. 여기서 누른 건 방송 점수판에 나가지 않아요. <button id="pReset">처음부터</button></div>' : ''}
     <div id="ctlNotice"></div>
     <div id="batLine"></div>
+    ${isPractice() || isClaude() ? '' : coverOf(g) ? `<div class="covbox on"><b>지금 방송 화면을 가리고 있어요: ${esc(COVERS[coverOf(g)])}</b><div class="row"><button class="primary" id="cvOff">가리기 해제</button></div></div>` : `<div class="covbox"><b>방송 화면 가리기</b> <span class="small mute">누르면 한 번 더 물어요</span><div class="row"><button data-cover="end">경기 종료</button><button data-cover="pause">잠시 후 재개</button><button data-cover="pre">경기 전 대기</button></div><button id="cvQr" class="small" style="margin-top:6px;min-height:36px">가리기 화면 위젯 넣는 법 (QR)</button></div>`}
     ${g.final ? `<div class="notice">경기가 끝났어요. <button data-go="newgame">새 경기</button></div>` : ''}
     <div class="sbwrap" style="margin-top:12px${g.hidden ? ';opacity:.4' : ''}">${stripHtml(g)}</div>
     ${g.hidden ? '<p class="small mute" style="margin:4px 0 0">점수판이 방송에서 숨겨져 있어요.</p>' : ''}
@@ -1115,6 +1166,9 @@ function renderControl() {
   micUi();
   const pr = $('#pReset'); if (pr) pr.onclick = () => { practice = practiceGame(); phist = []; LS.set('yb.practice', practice); renderControl(); };
   if (g.final) $$('#ctlBody [data-a], #nextBtn').forEach(b => b.disabled = true);
+  $$('#ctlBody [data-cover]').forEach(b => b.onclick = () => askCover(b.dataset.cover));
+  const cvo = $('#cvOff'); if (cvo) cvo.onclick = uncover;
+  const cvq = $('#cvQr'); if (cvq) cvq.onclick = showCoverQR;
   checkNotice(); renderBat();
 }
 $('#ctlBody').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) act(b.dataset.a); });
@@ -1132,7 +1186,7 @@ function commit() {
 function renderLiveViews() { if (route === 'control') renderControl(); if (route === 'board') renderBoard(); }
 $('#undoBtn').onclick = () => {
   const H = isPractice() ? phist : hist; if (!H.length) { toast('되돌릴 게 없어요'); return; }
-  const prev = H.pop(); if (isPractice()) practice = prev; else live = prev;
+  const prev = H.pop(); if (isPractice()) practice = prev; else { const cv = live && live.cover; live = prev; if (cv) live.cover = cv; else delete live.cover; }
   commit(); toast('하나 되돌렸어요');
 };
 function checkNotice() {
@@ -1154,13 +1208,13 @@ $('#helpBtn').onclick = () => sheet(`<h3>경기 중 도움말</h3>
 $('#menuBtn').onclick = () => {
   const g = cur();
   sheet(`<h3>메뉴</h3><div style="display:grid;gap:10px">
-    ${isPractice() ? '<button id="mEndP">연습 끝내기</button>' : `<button id="mEnd" class="primary" ${!g || g.final ? 'disabled' : ''}>경기 종료</button><button id="mMsg">단톡방 안내 문구 복사</button><button id="mJoin">다른 폰도 점수 누르기</button><button id="mBoard">점수판 QR 보기</button><button id="mNew">새 경기 만들기</button>`}
+    ${isPractice() ? '<button id="mEndP">연습 끝내기</button>' : `<button id="mEnd" class="primary" ${!g || g.final ? 'disabled' : ''}>경기 종료</button><button id="mMsg">단톡방 안내 문구 복사</button><button id="mJoin">다른 폰도 점수 누르기</button><button id="mBoard">점수판 QR 보기</button><button id="mCover">가리기 화면 QR 보기</button><button id="mNew">새 경기 만들기</button>`}
     <button data-go="home">홈으로</button><button data-close>닫기</button></div>`);
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   on('#mEndP', () => { closeSheet(); go('home'); });
   on('#mMsg', () => copyText(watchMsg(), '안내 문구'));
   on('#mBoard', showBoardQR);
-  on('#mJoin', showJoinQR);
+  on('#mJoin', showJoinQR); on('#mCover', showCoverQR);
   on('#mNew', () => { closeSheet(); go('newgame'); });
   on('#mEnd', () => {
     sheet(`<h3>경기를 끝낼까요?</h3><p class="mute">점수판에 "경기 종료"와 최종 점수가 나오고, 경기 기록이 남아요. 방송 종료는 중계폰에서 따로 눌러요.</p><div class="row" style="margin-top:12px"><button class="primary" id="mEndOk">경기 종료</button><button data-close>취소</button></div>`);
