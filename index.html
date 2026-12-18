@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>우리팀 야구 중계</title>
 <meta name="claude:search" content="학부모가 휴대폰으로 유소년 야구 경기를 SOOP에 중계하도록 돕는 웹앱입니다. 중계 방식 고르기, 단계별 준비 안내, 팀과 선수 명단 설정, 큰 버튼 점수 조작 화면, 방송 화면에 얹는 투명 배경 점수판을 담고 있습니다. 야구장 잔디색과 흙색을 쓴 모바일 화면으로, 스코어보드 오버레이와 경기 기록판 역할을 합니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -157,6 +158,9 @@ body.boardmode #v-board{display:block;padding:0}
 #v-board .hint{font-size:13px;color:var(--mute);padding:12px}
 body.boardmode #v-board .hint{display:none}
 .sbhide{opacity:0;transition:opacity .4s}
+#bdMeta{font-size:10px;line-height:1;color:#fff;opacity:.55;padding:3px 6px;text-shadow:0 0 2px #000;font-variant-numeric:tabular-nums}
+#bdMeta i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#f5a623;margin-right:4px;vertical-align:1px}
+#bdMeta.ok i{background:#2ecc71}
 
 @media(prefers-reduced-motion:reduce){*{transition:none!important}button:active{transform:none}}
 </style>
@@ -288,6 +292,7 @@ body.boardmode #v-board .hint{display:none}
 <!-- BOARD -->
 <section class="view" id="v-board">
   <div class="sbwrap" id="boardStrip"></div>
+  <div id="bdMeta"></div>
   <div class="hint">이 화면은 중계폰 프리즘 웹 위젯에 넣는 점수판이에요. 배경은 투명하게 나가요. <a href="#home">홈으로</a></div>
 </section>
 
@@ -392,7 +397,8 @@ const ACT = {
 };
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: ''};
+const BUILD = '20261218c';
+const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
   for (const id of ['#syncChip', '#syncChipHome']) { const c = $(id); if (!c) continue; c.classList.remove('ok', 'loc', 'err'); c.classList.add(state); c.querySelector('span').textContent = text + (!isClaude() && location.protocol.startsWith('http') ? ' · ' + keyTail() : ''); }
@@ -427,7 +433,7 @@ function publish(g) {
   LS.set('yb.live', g);
   if (bc) try { bc.postMessage(g); } catch (e) {}
   if (Sync.mode === 'db') wLive(g);
-  if (Sync.mode === 'mq' && Sync.mq) try { Sync.mq.publish(Sync.topic, JSON.stringify(g), {retain: true, qos: 1}); } catch (e) {}
+  if (Sync.mode === 'mq' && Sync.mq) try { Sync.mq.publish(Sync.topic, JSON.stringify(g), {retain: true, qos: 1}); Sync.lastPub = Date.now(); } catch (e) {}
 }
 function validGame(g) {
   if (!(g && typeof g === 'object' && g.away && g.home && g.r && Array.isArray(g.bases) && num(g.t) > 0)) return false;
@@ -437,9 +443,10 @@ function validGame(g) {
   ['inning', 'b', 's', 'o', 'ourIdx', 'oppIdx', 'innings'].forEach(k => g[k] = num(g[k], k === 'inning' ? 1 : 0));
   return true;
 }
-function onRemoteLive(g) {
+function onRemoteLive(g, fromNet) {
   if (!validGame(g)) return;
-  if (live && num(g.t) <= num(live.t)) return;
+  // 점수판 화면은 보내지 않으니, 서버에서 온 최신 값이면 그대로 따라가요
+  if (live && (fromNet && route === 'board' ? num(g.t) === num(live.t) : num(g.t) <= num(live.t))) return;
   live = clone(g); LS.set('yb.live', live); renderLiveViews();
 }
 addEventListener('storage', e => { if (e.key === 'yb.live' && e.newValue) try { onRemoteLive(JSON.parse(e.newValue)); } catch (x) {} });
@@ -474,19 +481,51 @@ function startMq(key) {
   setChip('loc', '서버 연결 중');
   const s = document.createElement('script');
   s.src = 'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js';
-  s.onload = () => {
-    try {
-      const c = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {reconnectPeriod: 3000, connectTimeout: 10000, clean: true});
-      Sync.mq = c; Sync.mode = 'mq';
-      c.on('connect', () => { setChip('ok', '연결됨'); c.subscribe(Sync.topic, {qos: 1}); });
-      c.on('reconnect', () => setChip('loc', '다시 연결 중'));
-      c.on('offline', () => setChip('err', '연결 끊김'));
-      c.on('message', (tp, buf) => { try { onRemoteLive(JSON.parse(String(buf))); } catch (e) {} });
-    } catch (e) { setChip('err', '서버 연결 실패'); }
-  };
+  s.onload = () => { Sync.mode = 'mq'; connectMq(); setInterval(mqTick, 3000); };
   s.onerror = () => setChip('err', '서버 연결 실패');
   document.head.appendChild(s);
 }
+function connectMq() {
+  try {
+    if (Sync.mq) { const old = Sync.mq; Sync.mq = null; try { old.end(true); } catch (e) {} }
+    const c = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {reconnectPeriod: 3000, connectTimeout: 10000, keepalive: 20, clean: true});
+    Sync.mq = c; Sync.downSince = Date.now();
+    c.on('connect', () => { if (Sync.mq !== c) return; Sync.downSince = 0; setChip('ok', '연결됨'); c.subscribe(Sync.topic, {qos: 1}); if (route === 'control' && live && !live.final && !isPractice()) publish(live); });
+    c.on('reconnect', () => { if (Sync.mq === c) setChip('loc', '다시 연결 중'); });
+    c.on('offline', () => { if (Sync.mq !== c) return; if (!Sync.downSince) Sync.downSince = Date.now(); setChip('err', '연결 끊김'); });
+    c.on('close', () => { if (Sync.mq === c && !Sync.downSince) Sync.downSince = Date.now(); });
+    c.on('message', (tp, buf) => { if (Sync.mq !== c) return; let g = null; try { g = JSON.parse(String(buf)); } catch (e) { return; } Sync.lastRx = Date.now(); Sync.everRx = true; onRemoteLive(g, true); updMeta(); });
+  } catch (e) { setChip('err', '서버 연결 실패'); }
+}
+function mqTick() {
+  const c = Sync.mq, now = Date.now();
+  if (!c) return;
+  // 연결이 소리 없이 끊긴 경우 새로 연결해요
+  const dead = (Sync.downSince && now - Sync.downSince > 15000) || (route === 'board' && Sync.everRx && c.connected && now - Sync.lastRx > 25000);
+  if (dead && now - Sync.lastKick > 15000) { Sync.lastKick = now; connectMq(); return; }
+  if (!c.connected) return;
+  if (route === 'board') {
+    // 점수판은 3초마다 최신 점수를 다시 받아요 (서버가 마지막 점수를 보관함)
+    try { c.unsubscribe(Sync.topic, () => { if (Sync.mq === c) c.subscribe(Sync.topic, {qos: 1}); }); } catch (e) {}
+  } else if (route === 'control' && live && !live.final && !isPractice() && now - Sync.lastPub > 15000) publish(live);
+  updMeta();
+}
+function updMeta() {
+  const el = $('#bdMeta'); if (!el || route !== 'board' || isClaude()) { if (el) el.textContent = ''; return; }
+  const fresh = Sync.lastRx && Date.now() - Sync.lastRx < 12000;
+  const tm = Sync.lastRx ? new Date(Sync.lastRx).toTimeString().slice(0, 8) : '받은 점수 없음';
+  el.className = fresh ? 'ok' : '';
+  el.innerHTML = `<i></i>코드 ${esc(keyTail())} · ${esc(tm)}`;
+}
+function checkBuild() {
+  if (isClaude() || route !== 'board' || !location.protocol.startsWith('http')) return;
+  fetch(baseUrl() + '?cb=' + Date.now(), {cache: 'no-store'}).then(r => r.text()).then(t => {
+    const m = t.match(/const BUILD = '([0-9a-z]+)'/);
+    if (m && m[1] !== BUILD) location.replace(baseUrl() + '?k=' + KEY + '&v=' + m[1] + '#board');
+  }).catch(() => {});
+}
+setInterval(checkBuild, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Sync.mq) mqTick(); });
 setChip('loc', '이 폰에서만');
 setTimeout(() => {
   if (isClaude()) startDb();
@@ -582,6 +621,7 @@ function renderBoard() {
   const el = $('#boardStrip');
   el.innerHTML = stripHtml(live, (team.short ? team.short + ' 경기 준비 중' : '경기 준비 중') + (isClaude() ? '' : ' · 코드 ' + keyTail()));
   el.classList.toggle('sbhide', !!(live && live.hidden));
+  updMeta();
 }
 
 /* ---------- home ---------- */
