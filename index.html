@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<script>try{var t=JSON.parse(localStorage.getItem('yb.theme')||'""');if((t==='light'||t==='dark')&&location.hash!=='#board')document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#f7f8f5,#0c1410);--card:light-dark(#ffffff,#15201b);--ink:light-dark(#13201a,#eaf1ec);--mute:light-dark(#5b6b62,#9fb2a7);
@@ -17,7 +18,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body{margin:0;word-break:keep-all;overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 h1,h2,h3{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
 button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:10px 14px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line)}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--clay);outline-offset:2px}
@@ -27,7 +28,7 @@ label{display:block;font-weight:500;margin:14px 0 6px}
 a{color:var(--clay)}
 .wrap{max-width:720px;margin:0 auto;padding:16px}
 .view{display:none}.view.on{display:block}
-.top{background:var(--turf);color:var(--chalk);position:relative;overflow:hidden}
+.top{background:repeating-linear-gradient(90deg,var(--turf) 0 56px,#165c3f 56px 112px);color:var(--chalk);position:relative;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .top .wrap{padding-top:14px;padding-bottom:14px;display:flex;align-items:center;gap:10px}
 .top h2{font-size:24px;flex:1}
 .top button{background:rgba(255,255,255,.12);box-shadow:none;color:#fff;min-height:44px}
@@ -36,7 +37,7 @@ a{color:var(--clay)}
 .ghost{background:transparent}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 0}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.card{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:16px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 2px 12px light-dark(rgba(16,40,28,.06),rgba(0,0,0,.28))}
 .mute{color:var(--mute)}.small{font-size:14px}
 .tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--warn);color:var(--warnink)}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.14)}
@@ -50,15 +51,75 @@ a{color:var(--clay)}
 .sheet h3{font-size:22px;margin-bottom:10px}
 
 /* home */
-.hero{background:var(--turf);color:#fff;position:relative;overflow:hidden}
-.hero .wrap{padding-top:28px;padding-bottom:0}
-.hero h1{font-size:clamp(34px,9vw,52px)}
-.hero p{margin:10px 0 0;opacity:.88;max-width:34em}
-.hero svg{display:block;width:100%;height:auto;margin-top:18px}
-.homebtns{display:grid;gap:12px;margin-top:-28px;position:relative}
-.homebtns button{min-height:68px;font-size:19px;text-align:start;display:flex;justify-content:space-between;align-items:center}
-.homebtns button span{font-size:14px;font-weight:400;opacity:.85}
-
+:root{--sky1:light-dark(#bfe3f5,#14233f);--sky2:light-dark(#eef8fc,#2c3f63);--grass1:light-dark(#79b45f,#2f6b3c);--grass2:light-dark(#6aa652,#295f35);--dirt:light-dark(#d9a774,#9c7148);--stand:light-dark(#3f7d4a,#173a24)}
+.hero{background:var(--turf);color:#fff;padding-bottom:110px}
+.hero .wrap{padding-top:18px;padding-bottom:0}
+.herobar{display:flex;align-items:center;gap:8px}
+.herobar h1{flex:1;font-size:clamp(25px,7vw,34px);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.herobar h1 svg{width:.95em;height:.95em;flex:none}
+.hero p{margin:6px 0 0;opacity:.88;font-size:14px;line-height:1.45}
+.gearbtn{display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14);box-shadow:none;color:#fff;min-height:44px;width:44px;padding:0;border-radius:50%;flex:none}
+.gearbtn svg{width:22px;height:22px;display:block}
+.themesw{position:relative;flex:none;width:68px;min-height:36px;height:36px;padding:0 9px;border-radius:99px;background:rgba(0,0,0,.28);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35);color:#fff;display:flex;align-items:center;justify-content:space-between;font-size:14px;line-height:1}
+.themesw i{font-style:normal;position:relative;z-index:1;opacity:.8;transition:opacity .2s}
+.themesw b{position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);transition:transform .2s}
+.themesw.on b{transform:translateX(32px);background:#1b2a22;box-shadow:0 0 0 1.5px rgba(255,255,255,.5)}
+.themesw:not(.on) i:first-of-type,.themesw.on i:last-of-type{opacity:0}
+.themesw:active{transform:none}
+.banner{margin-top:-96px;border-radius:20px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.22);background:var(--sky1);position:relative}
+.banner svg{display:block;width:100%;height:auto}
+.banner .bnbtn{position:absolute;right:10px;bottom:10px;min-height:40px;padding:6px 12px;border-radius:99px;background:rgba(10,20,15,.78);color:#fff;box-shadow:none;font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.banner .bnbtn i{width:9px;height:9px;border-radius:50%;background:#ff5a4a;box-shadow:0 0 0 3px rgba(255,90,74,.3)}
+.banner .vid{position:relative;aspect-ratio:16/9;background:#000}
+.banner .vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.banner .bnbar{background:var(--card);color:var(--ink);padding:10px 12px;font-size:13px}
+.banner .bnbar p{margin:0 0 8px;color:var(--mute)}
+.banner .bnbar .row button,.banner .bnbar .row a{min-height:40px;font-size:14px}
+.banner .bnbar a{display:inline-flex;align-items:center;justify-content:center;flex:1 1 0;border-radius:14px;background:var(--clay);color:#fff;text-decoration:none;font-weight:700;padding:8px 12px}
+.homemain{display:grid;gap:12px;margin-top:14px}
+.bigact{display:flex;align-items:center;gap:14px;text-align:start;min-height:86px;padding:12px 14px 12px 12px;border-radius:18px;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.14)}
+.bigact.go{background:linear-gradient(100deg,#f26b2b,#f5803a)}
+.bigact.cb{background:linear-gradient(100deg,#164d31,#1f5f3d)}
+.bigact .ic{flex:none;width:58px;height:58px;display:flex;align-items:center;justify-content:center}
+.bigact .ic svg{width:54px;height:54px;display:block}
+.bigact .tx{flex:1;min-width:0}
+.bigact b{display:block;font-size:19px;font-weight:700}
+.bigact small{display:block;font-size:13px;font-weight:400;opacity:.9}
+.bigact .pill{flex:none;font-size:12px;font-weight:700;padding:5px 10px;border-radius:99px;background:rgba(255,255,255,.2);white-space:nowrap;display:flex;align-items:center;gap:4px}
+.bigact .chev{font-size:22px;opacity:.9;flex:none;margin-left:-4px}
+.pill .ldot{width:8px;height:8px;border-radius:50%;background:#ff5a4a;box-shadow:0 0 0 3px rgba(255,90,74,.3)}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;padding:12px 10px;min-height:132px;border-radius:16px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line),0 2px 10px light-dark(rgba(16,40,28,.06),rgba(0,0,0,.28))}
+.tile .ic{width:48px;height:48px;margin-bottom:6px}
+.tile .ic svg{width:48px;height:48px;display:block}
+.tile b{font-size:14.5px;line-height:1.3}
+.tile small{font-size:12px;color:var(--mute);line-height:1.35}
+.homecard{margin-top:12px}
+.hc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.hc-head b{font-size:16px}
+.ibtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:15px;white-space:nowrap;padding-left:8px;padding-right:8px}
+.ibtn svg{width:18px;height:18px;flex:none}
+.rechead{display:flex;align-items:center;gap:12px}
+.rechead .ic svg{width:44px;height:44px;display:block}
+.rechead .tx{flex:1;min-width:0}.rechead .tx small{display:block;color:var(--mute);font-size:13px;line-height:1.4}
+.tip{display:flex;gap:8px;align-items:flex-start;background:light-dark(#eceeea,#18241d);color:var(--mute);border-radius:12px;padding:10px 12px;margin:14px 0 8px;font-size:13px}
+.tip svg{width:18px;height:18px;flex:none;margin-top:1px}
+.rrow{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:transparent;box-shadow:none;border-radius:0;padding:10px 2px;min-height:56px;border-bottom:1px solid var(--line)}
+.rrow:last-child{border-bottom:0}
+.rrow .rd{flex:1;min-width:0}
+.rrow .rd b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rrow .rd small{color:var(--mute);font-size:13px}
+.rrow .rs{font-family:"Black Han Sans",sans-serif;font-size:20px;white-space:nowrap}
+.rrow .chev{color:var(--mute);font-size:20px}
+.rtag{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:99px;margin-inline-start:6px;background:var(--line);color:var(--mute);vertical-align:1px}
+.rtag.w{background:#dff3e6;color:#13553a}.rtag.l{background:light-dark(#fde4e1,#4a2420);color:light-dark(#a3271b,#ffb1a8)}
+.recedit .er{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.recedit .er:last-child{border-bottom:0}
+.recedit .er .nums{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:14px;grid-column:1/-1}
+.recedit .er .nums input{width:4.2em;min-height:40px;padding:4px 8px;text-align:center}
+.recedit .er .nums select{width:auto;min-height:40px;padding:4px 8px}
+.recedit .x{min-height:40px;min-width:40px;padding:0;color:var(--out)}
+.recedit h4{margin:14px 0 4px;font-size:15px}
 /* modes */
 .mode{display:block;width:100%;text-align:start;padding:16px;margin-bottom:12px;border-radius:18px}
 .mode h3{font-size:22px;margin-bottom:6px}
@@ -260,52 +321,36 @@ body.coverpage #boardStrip,body.coverpage #bdMeta{display:none!important}
 <section class="view" id="v-home">
   <div class="hero">
     <div class="wrap">
-      <h1>우리팀 야구 중계</h1>
+      <div class="herobar">
+        <h1>우리팀 야구 중계 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff"/><path d="M6.2 4.6c2.4 2 3.4 4.6 3.4 7.4s-1 5.4-3.4 7.4M17.8 4.6c-2.4 2-3.4 4.6-3.4 7.4s1 5.4 3.4 7.4" fill="none" stroke="#e5483b" stroke-width="1.6" stroke-dasharray="1.6 1.4"/></svg></h1>
+        <button class="themesw" data-theme-toggle role="switch" aria-checked="false" aria-label="어두운 화면"><i aria-hidden="true">☾</i><i aria-hidden="true">☀</i><b></b></button>
+        <button class="gearbtn" data-go="team" aria-label="팀 설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      </div>
       <p>처음 하는 학부모도 순서대로 따라 하면 SOOP으로 경기를 중계할 수 있게 도와드려요.</p>
-      <svg viewBox="0 0 720 230" role="img" aria-label="야구장 내야와 점수판">
-        <path d="M360 40 L560 200 L160 200 Z" fill="#c8693a" opacity=".9"/>
-        <path d="M360 70 L520 196 L200 196 Z" fill="#1d7a50"/>
-        <path d="M360 40 L700 230 L20 230 Z" fill="none" stroke="#fff" stroke-width="3" opacity=".5"/>
-        <rect x="350" y="185" width="20" height="20" transform="rotate(45 360 195)" fill="#fff"/>
-        <rect x="500" y="135" width="18" height="18" transform="rotate(45 509 144)" fill="#fff"/>
-        <rect x="351" y="62" width="18" height="18" transform="rotate(45 360 71)" fill="#fff"/>
-        <rect x="202" y="135" width="18" height="18" transform="rotate(45 211 144)" fill="#fff"/>
-        <circle cx="360" cy="140" r="16" fill="#d98a5a"/>
-        <g transform="translate(470 8)">
-          <rect width="230" height="70" rx="12" fill="#0a1a12" opacity=".92"/>
-          <text x="16" y="30" fill="#fff" font-size="19" font-weight="700">우리팀</text>
-          <text x="122" y="31" fill="#fff" font-size="24" font-weight="700">3</text>
-          <text x="16" y="58" fill="#fff" font-size="19" font-weight="700">상대팀</text>
-          <text x="122" y="59" fill="#fff" font-size="24" font-weight="700">2</text>
-          <text x="160" y="45" fill="#ffd166" font-size="20" font-weight="700">5회말</text>
-        </g>
-        <g transform="translate(40 30)">
-          <rect width="54" height="96" rx="10" fill="#111" stroke="#fff" stroke-width="3"/>
-          <circle cx="27" cy="22" r="9" fill="#e0662a"/>
-          <rect x="22" y="96" width="10" height="70" fill="#ddd"/>
-          <path d="M27 166 L5 200 M27 166 L49 200 M27 166 L27 204" stroke="#ddd" stroke-width="4"/>
-        </g>
-      </svg>
     </div>
   </div>
   <div class="wrap">
-    <div class="homebtns">
-      <button class="primary" data-go="mode">오늘 중계 시작 <span>방식 고르고 안내 따라 하기</span></button>
-      <button class="turfbtn" data-go="control">점수 조작 화면 <span>경기 중 점수 누르기</span></button>
-      <button data-go="newgame">경기 준비 <span>상대팀, 스타팅 라인업 미리 넣기</span></button>
-      <button data-go="practice">집에서 연습하기 <span>방송 없이 버튼만 연습</span></button>
-      <button data-go="team">팀 설정 <span>팀 이름, 선수 명단</span></button>
-    </div>
-    <div class="card" style="margin-top:16px">
-      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
-        <b>점수판 화면</b><span class="chip" id="syncChipHome" style="background:var(--line);color:var(--ink)"><i></i><span>확인 중</span></span>
+    <div class="banner" id="homeBanner"></div>
+    <div class="homemain">
+      <button class="bigact go" data-go="mode"><span class="ic"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M44 9a9 9 0 0 1 9 9M44 14a4 4 0 0 1 4 4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".9"/><circle cx="22" cy="14" r="6" fill="#2b3038"/><circle cx="35" cy="14" r="6" fill="#2b3038"/><circle cx="22" cy="14" r="2.2" fill="#8a929c"/><circle cx="35" cy="14" r="2.2" fill="#8a929c"/><rect x="11" y="20" width="32" height="19" rx="4" fill="#2b3038"/><rect x="15" y="24" width="10" height="6" rx="1.5" fill="#f5803a"/><path d="M43 25l10-5v19l-10-5z" fill="#3a404a"/><circle cx="36" cy="29.5" r="2" fill="#e5483b"/><path d="M27 39v6M27 45l-10 13M27 45l10 13M27 45v13" stroke="#2b3038" stroke-width="2.8" stroke-linecap="round"/></svg></span><span class="tx"><b>오늘 중계 시작</b><small>방식 고르고 안내 따라 하기</small></span><span class="pill">시작하기</span><span class="chev" aria-hidden="true">›</span></button>
+      <button class="bigact cb" id="tileCtl" data-go="control"><span class="ic"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="17" y="5" width="30" height="54" rx="6" fill="#20262d" stroke="#9fb2a7" stroke-width="1.5"/><rect x="20.5" y="11" width="23" height="42" rx="2.5" fill="#eef5f0"/><rect x="24" y="14" width="16" height="10" rx="2" fill="#2fbf5b"/><text x="32" y="22" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff" font-family="sans-serif">+1</text><rect x="24" y="27" width="7" height="5" rx="1" fill="#c9d4cd"/><rect x="33" y="27" width="7" height="5" rx="1" fill="#c9d4cd"/><rect x="24" y="35" width="7" height="6" rx="1.5" fill="#2fbf5b"/><rect x="33" y="35" width="7" height="6" rx="1.5" fill="#e5483b"/><rect x="24" y="44" width="16" height="5" rx="1.5" fill="#f2c230"/><rect x="28" y="7.5" width="8" height="1.6" rx=".8" fill="#4a535c"/></svg></span><span class="tx"><b>점수 조작 화면</b><small>경기 중 점수 누르기</small></span><span class="pill" id="ctlPill">실시간 경기 중 사용</span></button>
+      <div class="tiles">
+        <button class="tile" data-go="newgame"><span class="ic"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="7" width="27" height="35" rx="3" fill="#c98b55"/><rect x="11" y="11" width="21" height="28" rx="1.5" fill="#fff"/><rect x="15" y="4.5" width="13" height="6" rx="2" fill="#5b6770"/><g stroke="#2fbf5b" stroke-width="1.8" fill="none" stroke-linecap="round"><path d="M13.5 17l1.6 1.6 2.6-3"/><path d="M13.5 24l1.6 1.6 2.6-3"/></g><g stroke="#8a969e" stroke-width="1.8" stroke-linecap="round"><path d="M20 17h9M20 24h9M20 31h6"/></g><rect x="13.6" y="29.5" width="3.4" height="3.4" rx=".6" fill="none" stroke="#8a969e" stroke-width="1.4"/><circle cx="36" cy="36" r="8" fill="#fff" stroke="#d6dbd8" stroke-width="1.2"/><path d="M31.5 31.5c1.6 1.4 2.4 2.9 2.4 4.5s-.8 3.1-2.4 4.5M40.5 31.5c-1.6 1.4-2.4 2.9-2.4 4.5s.8 3.1 2.4 4.5" fill="none" stroke="#e5483b" stroke-width="1.2" stroke-dasharray="1.2 1"/></svg></span><b>경기 준비</b><small>상대팀, 스타팅 라인업 미리 넣기</small></button>
+        <button class="tile" data-go="practice"><span class="ic"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 22L22 8l17 14" fill="none" stroke="#b5492b" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 20v20h26V20L22 10z" fill="#f2d3a5"/><path d="M5 22L22 8l17 14" fill="none" stroke="#c9552f" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="12" y="25" width="7" height="7" rx="1" fill="#7cc2e8"/><rect x="18" y="31" width="7" height="9" rx="1" fill="#8a5a36"/><rect x="29" y="22" width="13" height="22" rx="2.5" fill="#2b3038"/><rect x="30.5" y="25" width="10" height="15" rx="1" fill="#eef5f0"/><rect x="32" y="27" width="7" height="4" rx="1" fill="#2fbf5b"/><rect x="32" y="33" width="3" height="3" rx=".6" fill="#2fbf5b"/><rect x="36" y="33" width="3" height="3" rx=".6" fill="#e5483b"/></svg></span><b>집에서 연습하기</b><small>방송 없이 버튼만 연습</small></button>
+        <button class="tile" data-go="team"><span class="ic"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 27c0-9 6.5-15 15-15s14 5.5 14 14v2H7z" fill="#2c7a4b"/><path d="M22 12c1 5 1 11 0 16" stroke="#1f5f3a" stroke-width="1.4" fill="none"/><circle cx="22" cy="12" r="1.8" fill="#1f5f3a"/><path d="M5 28h31c3 0 7 1 8 3-5 1.5-30 1.5-37 0z" fill="#e5483b"/><g transform="translate(35 33)"><circle r="7.5" fill="#5b6770"/><circle r="3" fill="#fff"/><g fill="#5b6770"><rect x="-1.6" y="-10" width="3.2" height="4" rx=".8"/><rect x="-1.6" y="6" width="3.2" height="4" rx=".8"/><rect x="-10" y="-1.6" width="4" height="3.2" rx=".8"/><rect x="6" y="-1.6" width="4" height="3.2" rx=".8"/></g></g></svg></span><b>팀 설정</b><small>우리팀 이름, 선수 명단 등록</small></button>
       </div>
-      <p class="small mute" style="margin:6px 0 10px">방송폰 방송 화면 위에 얹는 투명 배경 점수판이에요. 주소는 팀 코드로 정해져서 매 경기 같아요.</p>
-      <div class="row"><button data-go="board">점수판 화면 열기</button><button id="qrBoardHome">점수판 QR 보기</button></div>
-      <button id="copyBoardHome" style="width:100%;margin-top:8px">점수판 주소 복사</button>
     </div>
-    <div class="card" style="margin-top:12px" id="recCard"></div>
-    <p class="small mute" style="margin-top:16px">첫 버전이에요. "시험 필요" 표시는 집에서 폰 두 대로 확인해야 하는 부분이에요.</p>
+    <div class="card homecard">
+      <div class="hc-head"><b>점수판 화면</b><span class="chip" id="syncChipHome" style="background:var(--line);color:var(--ink)"><i></i><span>확인 중</span></span></div>
+      <p class="small mute" style="margin:0 0 10px">방송폰 방송 화면 위에 얹는 투명 배경 점수판이에요. 주소는 팀 코드로 정해져서 매 경기 같아요.</p>
+      <div class="row"><button class="ibtn" data-go="board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/><circle cx="12" cy="11" r="2"/></svg>점수판 화면 열기</button><button class="ibtn" id="qrBoardHome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M17 21h4v-4M14 21h.01"/></svg>점수판 QR 보기</button></div>
+      <button class="ibtn" id="copyBoardHome" style="width:100%;margin-top:8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>점수판 주소 복사</button>
+    </div>
+    <div class="card homecard">
+      <div class="rechead"><span class="ic"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="9" width="32" height="30" rx="4" fill="#fff" stroke="#c9d1cc" stroke-width="1.5"/><path d="M4 13a4 4 0 0 1 4-4h24a4 4 0 0 1 4 4v4H4z" fill="#e5483b"/><rect x="10" y="5" width="3" height="8" rx="1.5" fill="#5b6770"/><rect x="27" y="5" width="3" height="8" rx="1.5" fill="#5b6770"/><g fill="#c9d1cc"><rect x="9" y="21" width="5" height="4" rx="1"/><rect x="17.5" y="21" width="5" height="4" rx="1"/><rect x="26" y="21" width="5" height="4" rx="1"/><rect x="9" y="29" width="5" height="4" rx="1"/><rect x="17.5" y="29" width="5" height="4" rx="1"/></g><path d="M31 27h12v4a6 6 0 0 1-12 0z" fill="#f2c230"/><path d="M31 28.5h-2.5a3 3 0 0 0 3 3.5M43 28.5h2.5a3 3 0 0 1-3 3.5" fill="none" stroke="#f2c230" stroke-width="1.6"/><rect x="35.8" y="36" width="2.4" height="4" fill="#d9a520"/><rect x="32.5" y="40" width="9" height="3" rx="1" fill="#8a5a36"/></svg></span><span class="tx"><b>경기 기록</b><small id="recSub">경기 종료를 누르면 날짜, 상대팀, 이닝별 점수가 여기에 남아요.</small></span><span class="rtag" id="recCount" hidden></span></div>
+      <div id="recCard"></div>
+    </div>
+    <div class="tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4" stroke="#8a969e" stroke-width="2" stroke-linecap="round"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z" fill="#f2c230"/></svg><span>첫 버전이에요. "시험 필요" 표시는 집에서 폰 두 대로 확인해야 하는 부분이에요.</span></div>
   </div>
 </section>
 
@@ -531,7 +576,7 @@ function cleanRec(r) {
 }
 function cleanMatch(m) {
   if (!m || typeof m !== 'object' || !/^m[a-z0-9]{4,24}$/.test(m.id || '')) return null;
-  if (m.del) return {id: m.id, del: true, t: num(m.t)};
+  if (m.del) return {id: m.id, del: true, t: num(m.t), liveId: String(m.liveId || '').slice(0, 30)};
   return {id: m.id, t: num(m.t), opp: String(m.opp || '').slice(0, 30), oppShort: String(m.oppShort || '').slice(0, 5), oppColor: /^#[0-9a-f]{6}$/i.test(m.oppColor || '') ? m.oppColor : '', oppLogo: okLogo(m.oppLogo),
     date: /^\d{4}-\d{2}-\d{2}$/.test(m.date || '') ? m.date : today(), weTop: m.weTop !== false, place: String(m.place || '').slice(0, 40), innings: [9, 7, 6, 5, 4].includes(num(m.innings)) ? num(m.innings) : 9,
     lu: (Array.isArray(m.lu) ? m.lu : []).slice(0, 15).map(x => ({...pin(x), pos: POS.includes(x && x.pos) ? x.pos : ''})),
@@ -548,7 +593,7 @@ const hideName = x => { const i = findP(x); return i >= 0 && team.players[i].hid
 // 경기 중 기록을 경기 데이터에 옮겨 적어요
 function matchFromLive(g) {
   if (!g || !g.mid || location.hash === '#board') return; const m = mGet(g.mid); if (!m) return;
-  if (m.liveId && m.liveId !== g.id && num(m.recT) > num(g.t)) return;
+  if (num(m.recT) > num(g.t)) return;
   m.liveId = g.id; if (g.rec) m.rec = cleanRec(g.rec); m.recT = num(g.t); m.pcOn = !!g.pcOn;
   m.score = {us: num(g.r[g.away.our ? 'away' : 'home']), them: num(g.r[g.away.our ? 'home' : 'away'])}; m.final = !!g.final; saveMatches();
 }
@@ -603,7 +648,7 @@ const curPit = g => g && g.rec && g.rec.pit.length ? g.rec.pit[g.rec.pit.length 
 const PC_ACTS = ['ball', 'strike', 'foul', 'out', 'next'];
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const BUILD = '20261218t';
+const BUILD = '20261218u';
 const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
@@ -989,12 +1034,27 @@ async function showJoinQR() {
 let route = 'home';
 const VIEWS = ['home', 'mode', 'guide', 'after', 'team', 'newgame', 'control', 'practice', 'board'];
 function go(r) { if (location.hash !== '#' + r) location.hash = r; else show(); }
+/* ---------- 밝은/어두운 화면 (이 기기에 기억, 점수판은 그대로 투명) ---------- */
+const sysDark = () => { try { return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); } catch (e) { return false; } };
+const themeEff = () => { const t = LS.get('yb.theme', ''); return t === 'dark' || t === 'light' ? t : (sysDark() ? 'dark' : 'light'); };
+function applyTheme() {
+  const el = document.documentElement, t = LS.get('yb.theme', '');
+  if (route === 'board' || !(t === 'dark' || t === 'light')) delete el.dataset.theme; else el.dataset.theme = t;
+  const d = themeEff() === 'dark';
+  $$('[data-theme-toggle]').forEach(b => { b.classList.toggle('on', d); b.setAttribute('aria-checked', d ? 'true' : 'false'); b.setAttribute('aria-label', d ? '어두운 화면 켜짐' : '어두운 화면 꺼짐'); });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-theme-toggle]'); if (!b) return;
+  const next = themeEff() === 'dark' ? 'light' : 'dark'; LS.set('yb.theme', next); applyTheme();
+  toast(next === 'dark' ? '어두운 화면으로 바꿨어요' : '밝은 화면으로 바꿨어요');
+});
 function show() {
   let r = (location.hash || '#home').slice(1);
   if (!VIEWS.includes(r)) r = 'home';
   if (r === 'control' && (!live || live.final) && !hist.length) r = live && live.final ? 'control' : 'newgame';
-  if (r === 'newgame' && route !== 'newgame') mEdit = '';
-  route = r;
+  if (r === 'newgame' && route !== 'newgame') { mEdit = mOpen || ''; mOpen = ''; }
+  route = r; applyTheme();
+  if (r !== 'home') { const bn = $('#homeBanner'); if (bn && bn.querySelector('iframe')) bn.innerHTML = ''; }
   document.body.classList.toggle('boardmode', r === 'board');
   document.body.classList.toggle('coverpage', r === 'board' && COVER_PAGE);
   $$('.view').forEach(v => v.classList.remove('on'));
@@ -1071,10 +1131,129 @@ function renderBoard() {
 }
 
 /* ---------- home ---------- */
+function normDate(v) { const n = String(v || '').match(/\d+/g) || []; return n.length >= 3 ? n[0].padStart(4, '20') + '-' + n[1].padStart(2, '0') + '-' + n[2].padStart(2, '0') : ''; }
+function homeRecs() {
+  const ms = matches.filter(m => !m.del && (m.final || (m.liveId && m.score)));
+  const have = new Set(matches.filter(m => m.liveId).map(m => m.liveId));
+  const out = ms.map(m => ({k: 'm', id: m.id, date: m.date, sort: m.date + String(m.t).padStart(15, '0'), opp: m.opp || '상대팀', us: m.score ? m.score.us : null, them: m.score ? m.score.them : null, final: m.final,
+      live: !!(live && live.mid === m.id && !live.final)}))
+    .concat(records.filter(r => !have.has(r.id)).map((r, i) => ({k: 'r', id: r.id, date: normDate(r.date) || String(r.date || ''), sort: (normDate(r.date) || '0000') + String(i).padStart(15, '0'), away: r.away, home: r.home, ra: num(r.ra), rh: num(r.rh)})));
+  return out.sort((x, y) => x.sort < y.sort ? 1 : x.sort > y.sort ? -1 : 0);
+}
+let recAll = false;
+// 홈 그림: 야구장, 삼각대 방송폰, 작은 점수판 (중계 중이면 진짜 점수)
+function heroSvg() {
+  const g = live && !live.final ? live : null;
+  const A = g ? g.away.short : '우리팀', H = g ? g.home.short : '상대팀', ra = g ? num(g.r.away) : 3, rh = g ? num(g.r.home) : 2;
+  const inn = g ? `${g.inning}회${g.half === 'top' ? '초' : '말'}` : '5회말';
+  const fig = (x, y, c) => `<g transform="translate(${x} ${y})"><circle cy="-13" r="3.6" fill="#f1c9a5"/><path d="M-3.6 -15.5h7.2v-2a3.6 3.6 0 0 0-7.2 0z" fill="${c}"/><rect x="-4" y="-9" width="8" height="9" rx="2" fill="#fff"/><path d="M-3 0l-1.5 6M3 0l1.5 6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></g>`;
+  return `<svg viewBox="0 0 640 300" role="img" aria-label="야구장을 찍는 삼각대 방송폰과 점수판">
+  <defs><linearGradient id="hsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient>
+  <clipPath id="hscr"><rect x="52" y="93" width="196" height="104" rx="8"/></clipPath></defs>
+  <rect width="640" height="300" fill="url(#hsky)"/>
+  <path d="M0 122 Q320 96 640 122 V300 H0z" style="fill:var(--stand)"/>
+  <path d="M0 134 Q320 108 640 134 V300 H0z" style="fill:var(--grass1)"/>
+  ${[0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M${-40 + i * 110} 300 L${60 + i * 92} 126 L${100 + i * 92} 124 L${30 + i * 110} 300z" style="fill:var(--grass2)" opacity=".55"/>`).join('')}
+  <path d="M440 132 L640 258 V300 H240 L440 132" fill="none" stroke="#fff" stroke-width="2.4" opacity=".75"/>
+  <path d="M440 170 L560 246 L440 312 L320 246z" style="fill:var(--dirt)"/>
+  <path d="M440 194 L524 246 L440 296 L356 246z" style="fill:var(--grass1)"/>
+  <circle cx="440" cy="244" r="11" style="fill:var(--dirt)"/><rect x="434" y="242" width="12" height="3" fill="#fff"/>
+  ${[[440, 176], [554, 246], [326, 246]].map(([x, y]) => `<rect x="${x - 6}" y="${y - 6}" width="12" height="12" transform="rotate(45 ${x} ${y})" fill="#fff"/>`).join('')}
+  <path d="M434 290h12l-6 7z" fill="#fff"/>
+  ${fig(440, 236, '#1f5f3d')}${fig(506, 214, '#1f5f3d')}${fig(372, 214, '#1f5f3d')}${fig(540, 238, '#1f5f3d')}${fig(470, 176, '#1f5f3d')}${fig(580, 176, '#1f5f3d')}${fig(360, 166, '#1f5f3d')}${fig(446, 288, '#c0392b')}
+  <g stroke="#3a414a" stroke-width="6" stroke-linecap="round"><path d="M150 214 L104 300"/><path d="M150 214 L196 300"/><path d="M150 214 L150 300"/></g>
+  <rect x="138" y="196" width="24" height="22" rx="4" fill="#2b3038"/><rect x="128" y="76" width="44" height="12" rx="3" fill="#2b3038"/><rect x="146" y="196" width="8" height="10" fill="#2b3038"/>
+  <rect x="44" y="85" width="212" height="120" rx="14" fill="#1d2228"/>
+  <g clip-path="url(#hscr)"><rect x="52" y="93" width="196" height="104" style="fill:var(--grass1)"/><rect x="52" y="93" width="196" height="26" fill="url(#hsky)"/>
+    <path d="M150 128 L198 160 L150 194 L102 160z" style="fill:var(--dirt)"/><path d="M150 140 L182 160 L150 182 L118 160z" style="fill:var(--grass1)"/>
+    <circle cx="150" cy="159" r="4" fill="#fff" opacity=".8"/><circle cx="125" cy="146" r="3" fill="#fff"/><circle cx="176" cy="146" r="3" fill="#fff"/><circle cx="150" cy="184" r="3" fill="#fff"/>
+    <rect x="182" y="100" width="58" height="18" rx="3" fill="#0b1a12" opacity=".85"/><text x="211" y="113" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">${ra} : ${rh}</text></g>
+  <rect x="58" y="99" width="40" height="17" rx="4" fill="#e5483b"/><circle cx="66" cy="107.5" r="3" fill="#fff"/><text x="72" y="112" font-size="10" font-weight="700" fill="#fff" font-family="Noto Sans KR,sans-serif">LIVE</text>
+  <g fill="none" stroke="#e5483b" stroke-width="4" stroke-linecap="round"><path d="M134 56a24 24 0 0 1 32 0"/><path d="M126 46a36 36 0 0 1 48 0"/></g><circle cx="150" cy="66" r="4" fill="#e5483b"/>
+  <g transform="translate(424 16)" font-family="Noto Sans KR,sans-serif"><rect width="200" height="76" rx="12" fill="#152233" opacity=".95"/>
+    <text x="45" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${esc(A.slice(0, 4))}</text><text x="45" y="60" text-anchor="middle" font-size="30" font-weight="700" fill="#fff">${ra}</text>
+    <text x="72" y="56" text-anchor="middle" font-size="22" font-weight="700" fill="#fff" opacity=".7">:</text>
+    <text x="100" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${esc(H.slice(0, 4))}</text><text x="100" y="60" text-anchor="middle" font-size="30" font-weight="700" fill="#fff">${rh}</text>
+    <path d="M134 14v48" stroke="#fff" opacity=".25"/><text x="167" y="46" text-anchor="middle" font-size="17" font-weight="700" fill="#ffd166">${esc(inn)}</text></g>
+  </svg>`;
+}
+// 팀 설정의 SOOP 시청 주소에서 방송국 아이디를 찾아요
+function soopId() {
+  const u = String(team.soopUrl || '').trim();
+  const m = u.match(/(?:sooplive\.(?:co\.kr|com)|afreecatv\.com)\/(?:station\/|#\/)?([A-Za-z0-9_]{3,30})/i);
+  if (m && !/^(embed|player|station|live|search)$/i.test(m[1])) return m[1].toLowerCase();
+  return /^[A-Za-z0-9_]{3,30}$/.test(u) ? u.toLowerCase() : '';
+}
+const soopWatch = () => { const id = soopId(); return id ? 'https://play.sooplive.co.kr/' + id : ''; };
+// 방송 영상은 누를 때만 불러와요 (소리 꺼짐, 데이터 아끼기)
+let bannerVid = false;
+function renderBanner() {
+  const bn = $('#homeBanner'); if (!bn) return;
+  const id = soopId();
+  if (bannerVid && id && route === 'home') {
+    const src = 'https://play.sooplive.co.kr/' + id + '/embed?autoPlay=true&mutePlay=true&showChat=false';
+    const f = bn.querySelector('iframe'); if (f && f.getAttribute('src') === src) return;
+    bn.innerHTML = `<div class="vid"><iframe src="${esc(src)}" title="우리 팀 SOOP 방송" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
+      <div class="bnbar"><p>소리는 꺼진 채로 나와요. 영상은 실제보다 몇 초 늦으니 점수는 경기장을 보고 눌러요. 방송 중이 아니거나 화면이 안 나오면 SOOP에서 열어 봐요.</p>
+      <div class="row"><a href="${esc(soopWatch())}" target="_blank" rel="noopener">SOOP에서 열기</a><button id="bnOff">영상 끄기</button></div></div>`;
+    $('#bnOff').onclick = () => { bannerVid = false; renderBanner(); };
+    return;
+  }
+  bn.innerHTML = heroSvg() + (id ? '<button class="bnbtn" id="bnOn"><i></i>방송 보기</button>'
+    : '<button class="bnbtn" id="bnSet" data-go="team">방송 보기 설정</button>');
+  const on = $('#bnOn'); if (on) on.onclick = () => { bannerVid = true; renderBanner(); };
+}
 function renderHome() {
-  const c = $('#recCard');
-  if (!records.length) { c.innerHTML = `<b>경기 기록</b><p class="small mute" style="margin:6px 0 0">경기 종료를 누르면 날짜, 상대팀, 이닝별 점수가 여기에 남아요.</p>`; return; }
-  c.innerHTML = `<b>경기 기록</b>` + records.slice(-5).reverse().map(r => `<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(r.date)} ${esc(r.away)} vs ${esc(r.home)}</span><b>${num(r.ra)} : ${num(r.rh)}</b></div>`).join('');
+  renderBanner();
+  const on = !!(live && !live.final), pill = $('#ctlPill');
+  if (pill) pill.innerHTML = on ? `<i class="ldot"></i>지금 중계 중 ${num(live.r.away)}:${num(live.r.home)}` : '실시간 경기 중 사용';
+  const c = $('#recCard'), list = homeRecs(), sub = $('#recSub'), cnt = $('#recCount');
+  if (cnt) { cnt.hidden = !list.length; cnt.textContent = list.length + '경기'; }
+  if (sub) sub.textContent = list.length ? '눌러서 점수와 기록을 고치거나 지울 수 있어요.' : '경기 종료를 누르면 날짜, 상대팀, 이닝별 점수가 여기에 남아요.';
+  if (!list.length) { c.innerHTML = ''; return; }
+  const us = team.short || team.name || '우리';
+  const row = x => {
+    if (x.k === 'm') {
+      const sc = x.us === null ? '' : `${num(x.us)} : ${num(x.them)}`;
+      const tag = x.live ? '<span class="rtag">중계 중</span>' : !x.final ? '<span class="rtag">끝나지 않음</span>' : x.us > x.them ? '<span class="rtag w">이김</span>' : x.us < x.them ? '<span class="rtag l">짐</span>' : '<span class="rtag">비김</span>';
+      return `<button class="rrow" data-rec="m:${esc(x.id)}"><span class="rd"><b>${esc(us)} vs ${esc(x.opp)}${tag}</b><small>${esc(x.date)}</small></span><span class="rs">${sc}</span><span class="chev" aria-hidden="true">›</span></button>`;
+    }
+    return `<button class="rrow" data-rec="r:${esc(x.id)}"><span class="rd"><b>${esc(x.away)} vs ${esc(x.home)}</b><small>${esc(x.date)}</small></span><span class="rs">${x.ra} : ${x.rh}</span><span class="chev" aria-hidden="true">›</span></button>`;
+  };
+  const shown = recAll ? list : list.slice(0, 5);
+  c.innerHTML = '<div style="margin-top:8px;border-top:1px solid var(--line)"></div>' + shown.map(row).join('') + (list.length > 5 ? `<button id="recMore" class="ghost" style="width:100%;box-shadow:none;color:var(--clay);font-weight:700">${recAll ? '접기' : `모두 보기 (${list.length}경기)`}</button>` : '');
+  const more = $('#recMore'); if (more) more.onclick = () => { recAll = !recAll; renderHome(); };
+  $$('[data-rec]').forEach(b => b.onclick = () => { const [k, id] = b.dataset.rec.split(/:(.*)/); if (k === 'm') recSheetM(id); else recSheetR(id); });
+}
+function recSheetM(id) {
+  const m = mGet(id); if (!m) { renderHome(); return; }
+  const isLive = live && live.mid === m.id && !live.final;
+  sheet(`<h3>${esc(m.date)} · ${esc(m.opp || '상대팀 미정')}</h3>
+    <p class="mute" style="margin:0 0 12px">${m.score ? `우리 ${num(m.score.us)} : ${num(m.score.them)} 상대` : '점수 없음'} · ${m.final ? '경기 끝남' : isLive ? '지금 중계 중' : '끝나지 않음'}</p>
+    <div style="display:grid;gap:10px"><button class="primary" id="rcEdit">고치기 <span class="small" style="font-weight:400">(점수, 상대팀, 날짜, 라인업, 기록)</span></button>
+    <button id="rcDel" ${isLive ? 'disabled' : ''}>이 경기 기록 지우기</button>${isLive ? '<p class="small mute" style="margin:0">중계 중인 경기는 경기 종료 뒤에 지울 수 있어요.</p>' : ''}
+    <button data-close>닫기</button></div>`);
+  $('#rcEdit').onclick = () => { closeSheet(); mOpen = m.id; if (route === 'newgame') { mEdit = m.id; mOpen = ''; renderNewGame(); } else go('newgame'); window.scrollTo(0, 0); };
+  $('#rcDel').onclick = () => { if (delMatch(m)) { closeSheet(); renderHome(); } };
+}
+function recSheetR(id) {
+  const r = records.find(x => x.id === id); if (!r) { renderHome(); return; }
+  sheet(`<h3>경기 기록 고치기</h3>
+    <label for="rrDate">날짜</label><input id="rrDate" maxlength="20" value="${esc(r.date)}">
+    <div class="grid2"><div><label for="rrA">초 공격 팀</label><input id="rrA" maxlength="30" value="${esc(r.away)}"></div><div><label for="rrRa">점수</label><input id="rrRa" type="number" inputmode="numeric" min="0" max="99" value="${num(r.ra)}"></div></div>
+    <div class="grid2"><div><label for="rrH">말 공격 팀</label><input id="rrH" maxlength="30" value="${esc(r.home)}"></div><div><label for="rrRh">점수</label><input id="rrRh" type="number" inputmode="numeric" min="0" max="99" value="${num(r.rh)}"></div></div>
+    <p class="small mute">이 기록은 이 기기에만 있어요.</p>
+    <div style="display:grid;gap:10px;margin-top:6px"><button class="primary" id="rrSave">저장</button><button id="rrDel">이 기록 지우기</button><button data-close>닫기</button></div>`);
+  $('#rrSave').onclick = () => {
+    r.date = $('#rrDate').value.trim().slice(0, 20) || r.date; r.away = $('#rrA').value.trim().slice(0, 30) || r.away; r.home = $('#rrH').value.trim().slice(0, 30) || r.home;
+    r.ra = Math.max(0, Math.min(99, num($('#rrRa').value))); r.rh = Math.max(0, Math.min(99, num($('#rrRh').value)));
+    LS.set('yb.records', records); if (Sync.mode === 'db') { (recWriters[r.id] ||= writer('records/' + r.id, v => v))(r); }
+    closeSheet(); renderHome(); toast('경기 기록을 고쳤어요');
+  };
+  $('#rrDel').onclick = () => {
+    if (!confirm(`${r.date} ${r.away} vs ${r.home} 기록을 지울까요? 되돌릴 수 없어요.`)) return;
+    records = records.filter(x => x.id !== r.id); LS.set('yb.records', records); closeSheet(); renderHome(); toast('경기 기록을 지웠어요');
+  };
 }
 
 /* ---------- modes & guides ---------- */
@@ -1339,14 +1518,14 @@ function applyGames(msg) {
   msg.games.slice(0, 60).map(cleanMatch).filter(Boolean).forEach(r => {
     if (!r.del) { r.lu.forEach(fixName); fixName(r.pit); if (!r.oppLogo) { const l = libGet(r.opp); if (l) r.oppLogo = l.logo || ''; } }
     const i = matches.findIndex(m => m.id === r.id);
-    if (i < 0) { matches.push(r); ch = true; return; }
+    if (i < 0) { matches.push(r); ch = true; if (r.del && r.liveId && records.some(x => x.id === r.liveId)) { records = records.filter(x => x.id !== r.liveId); LS.set('yb.records', records); } return; }
     const m = matches[i];
-    if (r.del || m.del) { if (r.t > m.t) { matches[i] = r; ch = true; } return; }
+    if (r.del || m.del) { if (r.t > m.t) { matches[i] = r; ch = true; if (r.del && r.liveId && records.some(x => x.id === r.liveId)) { records = records.filter(x => x.id !== r.liveId); LS.set('yb.records', records); } } return; }
     if (r.t > m.t) { matches[i] = {...r, oppLogo: r.oppLogo || m.oppLogo, liveId: m.liveId, rec: m.rec, recT: m.recT, score: m.score, final: m.final}; ch = true; }
     const t = matches[i];
     if (r.recT > num(t.recT)) { Object.assign(t, {liveId: r.liveId, rec: r.rec, recT: r.recT, score: r.score, final: r.final}); ch = true; }
   });
-  if (ch) { saveMatches(); if (route === 'newgame') renderNewGame(); }
+  if (ch) { saveMatches(); if (route === 'newgame') renderNewGame(); if (route === 'home') renderHome(); }
 }
 function applyRoster(m) {
   if (!m || !Array.isArray(m.players) || num(m.t) <= num(team.rosterT) || m.by === DEV) return;
@@ -1380,7 +1559,15 @@ $('#qrBoardTeam').onclick = showBoardQR;
 $('#copyTeamLink').onclick = () => { const u = teamLink(); if (!u) { toast('링크가 아직 없어요'); return; } copyText(u, '팀 링크'); };
 
 /* ---------- 경기 준비 ---------- */
-let mEdit = '';
+let mEdit = '', mOpen = '';
+// 경기를 지워요 (다른 조작폰에도 지운 표시가 가요)
+function delMatch(m) {
+  if (live && live.mid === m.id && !live.final) { toast('중계 중인 경기는 경기 종료 뒤에 지울 수 있어요'); return false; }
+  if (!confirm(`${m.date} ${m.opp || '상대팀 미정'} 경기를 지울까요?\n\n이 경기의 라인업, 점수, 교체·투수 기록이 지워지고, 같은 팀 코드를 쓰는 다른 폰에서도 지워져요. 되돌릴 수 없어요.`)) return false;
+  const i = matches.findIndex(x => x.id === m.id); if (i >= 0) matches[i] = {id: m.id, del: true, t: Date.now(), liveId: m.liveId || ''};
+  if (m.liveId) { records = records.filter(r => r.id !== m.liveId); LS.set('yb.records', records); }
+  saveMatches(); pushGames(); toast('경기를 지웠어요'); return true;
+}
 function newMatch() {
   const last = matches.filter(m => !m.del && m.lu.some(x => x.no || x.name)).sort((x, y) => y.t - x.t)[0];
   let lu = last ? clone(last.lu) : team.lastLu.map(x => { const [no, ...nm] = String(x.k).split('|'); return {no, name: nm.join('|'), pos: x.pos}; });
@@ -1409,11 +1596,12 @@ function renderMatchList() {
     <button class="primary" id="mgNew" style="width:100%;min-height:58px;font-size:18px">새 경기 만들기</button>
     <div class="mglist">${list.length ? list.map(x => `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(x.date)} · ${esc(x.opp || '상대팀 미정')}</b><span class="small mute">${esc(mStatus(x))}</span></div>
       <p class="small mute" style="margin:4px 0 0">우리팀 ${x.weTop ? '선공' : '후공'} · 타순 ${x.lu.filter(y => y.no || y.name).length}명${x.pit ? ' · 선발 투수 ' + esc(tagOf(fixName({...x.pit}))) : ''}</p>
-      <div class="row"><button data-mopen="${esc(x.id)}">열기</button><button class="${live && live.mid === x.id && !live.final ? 'turfbtn' : ''}" data-mstart="${esc(x.id)}">${live && live.mid === x.id && !live.final ? '이어서 중계' : '이 경기로 중계 시작'}</button></div></div>`).join('')
+      <div class="row"><button data-mopen="${esc(x.id)}">보기·고치기</button><button class="${live && live.mid === x.id && !live.final ? 'turfbtn' : ''}" data-mstart="${esc(x.id)}">${live && live.mid === x.id && !live.final ? '이어서 중계' : '이 경기로 중계 시작'}</button><button data-mdel="${esc(x.id)}" style="flex:none;color:var(--out)" aria-label="${esc(x.date)} 경기 지우기">지우기</button></div></div>`).join('')
       : '<p class="small mute" style="margin-top:14px">아직 만든 경기가 없어요. 새 경기를 만들면 상대팀과 라인업을 미리 넣어 둘 수 있어요.</p>'}</div>`;
   $('#mgNew').onclick = () => { const x = newMatch(); mEdit = x.id; renderNewGame(); window.scrollTo(0, 0); };
   $$('[data-mopen]').forEach(b => b.onclick = () => { mEdit = b.dataset.mopen; renderNewGame(); window.scrollTo(0, 0); });
   $$('[data-mstart]').forEach(b => b.onclick = () => { const x = mGet(b.dataset.mstart); if (x) startMatch(x); });
+  $$('[data-mdel]').forEach(b => b.onclick = () => { const x = mGet(b.dataset.mdel); if (x && delMatch(x)) renderNewGame(); });
 }
 function recHtml(m) {
   const r = m.rec; if (!r || !(r.slots.length || r.pit.length)) return '';
@@ -1429,6 +1617,7 @@ function renderMatchEdit(m) {
   const pl = team.players;
   $('#ngBody').innerHTML = `
     <button id="mgBack" style="min-height:40px">← 경기 목록</button>
+    <div id="mgScore"></div>
     ${!pl.length ? '<div class="notice">선수 명단이 없어요. 팀 설정에서 명단을 넣으면 라인업에서 고를 수 있어요. <button data-go="team">팀 설정</button></div>' : ''}
     <label for="ngOpp">상대팀 이름</label><input id="ngOpp" maxlength="30" value="${esc(m.opp)}" autocomplete="off">
     ${team.opps.length ? `<div class="row" style="margin-top:8px">${team.opps.map(o => `<button data-opp="${esc(o)}" style="flex:none;min-height:40px">${esc(o)}</button>`).join('')}</div>` : ''}
@@ -1443,11 +1632,12 @@ function renderMatchEdit(m) {
     <label class="check"><input type="checkbox" id="mgPc" ${m.pcOn ? 'checked' : ''}> 투구 수 세기 <span class="small mute">(켜면 점수 조작 화면에 투구 수가 나와요)</span></label>
     <h3 style="margin-top:20px">스타팅 라인업</h3>
     <p class="small mute" style="margin:0 0 6px">타순 칸마다 선수와 수비 위치를 골라요. ↑↓로 타순을 바꿔요. 수비 위치를 "투"로 고른 선수가 선발 투수가 돼요.</p>
+    ${m.rec && m.liveId ? '<p class="small mute" style="margin:0 0 6px">이미 중계한 경기예요. 여기서 라인업을 바꿔도 아래 경기 기록은 그대로라서, 실제로 뛴 기록은 아래 경기 기록에서 고쳐요.</p>' : ''}
     <div id="ngLu"></div><div id="luWarn"></div>
     <div class="row"><button id="ngLuAdd" style="min-height:40px">타순 한 칸 더</button><button id="ngLuFill" style="min-height:40px">명단 순서대로 채우기</button></div>
     <label for="ngPit">선발 투수 (우리 수비 때 점수판에 나와요)</label><select id="ngPit"></select>
     <h3 style="margin-top:20px">벤치</h3><div id="mgBench"></div>
-    ${recHtml(m)}
+    <div id="mgRec"></div>
     <button class="primary" id="mgStart" style="width:100%;margin-top:18px;min-height:58px;font-size:18px">${live && live.mid === m.id && !live.final ? '이어서 중계' : '이 경기로 중계 시작'}</button>
     <button id="mgDel" style="width:100%;margin-top:10px">이 경기 지우기</button>`;
   const idxOf = x => (x && (x.no || x.name)) ? findP(x) : -1;
@@ -1507,11 +1697,83 @@ function renderMatchEdit(m) {
   drawEmb();
   $('#mgBack').onclick = () => { readTop(); mEdit = ''; renderNewGame(); window.scrollTo(0, 0); };
   $('#mgStart').onclick = () => { readTop(); startMatch(m); };
-  $('#mgDel').onclick = () => {
-    if (!confirm(`${m.date} ${m.opp || '상대팀 미정'} 경기를 지울까요? 이 경기의 라인업과 교체 기록이 지워져요.`)) return;
-    const i = matches.findIndex(x => x.id === m.id); if (i >= 0) matches[i] = {id: m.id, del: true, t: Date.now()};
-    saveMatches(); pushGames(); mEdit = ''; renderNewGame(); toast('경기를 지웠어요');
+  $('#mgDel').onclick = () => { if (delMatch(m)) { mEdit = ''; renderNewGame(); window.scrollTo(0, 0); } };
+  wireRecEdit(m);
+}
+// 끝난 경기도 점수와 기록(타순 교체, 투수, 투구 수, 교체 기록)을 고쳐요. 고치면 다른 조작폰에도 맞춰져요
+function wireRecEdit(m) {
+  const isLive = !!(live && live.mid === m.id && !live.final);
+  const played = !!(m.liveId || m.score || m.rec);
+  const sbox = $('#mgScore'), box = $('#mgRec');
+  const bump = () => { m.recT = Date.now(); saveMatches(); pushGames(); };
+  const n99 = v => Math.max(0, Math.min(99, Math.round(num(v))));
+  if (sbox) {
+    if (!played) sbox.innerHTML = '';
+    else if (isLive) sbox.innerHTML = '<div class="notice">지금 중계 중인 경기예요. 점수와 기록은 점수 조작 화면에서 고쳐요. <button data-go="control">점수 조작</button></div>';
+    else {
+      const sc = m.score || {us: 0, them: 0};
+      sbox.innerHTML = `<h3 style="margin-top:18px">점수</h3><div class="card"><div class="grid2"><div><label for="mgUs" style="margin-top:0">${esc(team.short || team.name || '우리팀')}</label><input id="mgUs" type="number" inputmode="numeric" min="0" max="99" value="${num(sc.us)}"></div><div><label for="mgThem" style="margin-top:0">${esc(m.oppShort || m.opp || '상대팀')}</label><input id="mgThem" type="number" inputmode="numeric" min="0" max="99" value="${num(sc.them)}"></div></div><label class="check"><input type="checkbox" id="mgFin" ${m.final ? 'checked' : ''}> 경기 끝남</label></div>`;
+      const rs = () => {
+        m.score = {us: n99($('#mgUs').value), them: n99($('#mgThem').value)}; m.final = $('#mgFin').checked;
+        const r = records.find(x => x.id === m.liveId);
+        if (r) { r.ra = m.weTop ? m.score.us : m.score.them; r.rh = m.weTop ? m.score.them : m.score.us; LS.set('yb.records', records); }
+        bump(); toast('점수를 고쳤어요');
+      };
+      ['#mgUs', '#mgThem'].forEach(id => $(id).addEventListener('change', rs)); $('#mgFin').onchange = rs;
+    }
+  }
+  if (!box) return;
+  if (isLive) { box.innerHTML = recHtml(m); return; }
+  const r = m.rec;
+  if (!r || !(r.slots.length || r.pit.length || r.subs.length)) { box.innerHTML = ''; return; }
+  const pl = team.players;
+  const nm = x => tagOf(fixName({...x})) || '(빈칸)';
+  const key = x => (x && x.no || '') + '|' + (x && x.name || '');
+  const same = (a, b) => key(a) === key(b) || (findP(a) >= 0 && findP(a) === findP(b));
+  const pOpt = x => { const i0 = findP(x); return `${i0 < 0 ? `<option value="x" selected>${esc(nm(x))}</option>` : ''}${pl.map((p, i) => `<option value="${i}" ${i === i0 ? 'selected' : ''}>${esc(pLabel(p))}</option>`).join('')}`; };
+  const draw = () => {
+    box.innerHTML = `<h3 style="margin-top:20px">경기 기록 고치기</h3><p class="small mute" style="margin:0 0 6px">잘못 누른 교체나 투구 수를 여기서 바로잡아요. 고치면 같은 팀 코드를 쓰는 다른 폰에도 맞춰져요.</p><div class="card recedit">
+      <h4 style="margin-top:0">타순 기록</h4>
+      ${r.slots.map((sl, j) => sl.map((e, k) => `<div class="er"><span><b>${j + 1}번</b> ${esc(nm(e))} <span class="mute small">(${k ? e.inn + '회 ' + esc(e.how) : '선발'}${e.pos ? ', ' + esc(posS(e.pos)) : ''})</span></span>${k ? `<button class="x" data-rsx="${j}:${k}" aria-label="${j + 1}번 ${esc(nm(e))} 기록 지우기">✕</button>
+        <div class="nums"><input type="number" inputmode="numeric" min="1" max="15" data-rsi="${j}:${k}" value="${e.inn}" aria-label="들어온 이닝">회에 <select data-rsh="${j}:${k}" aria-label="들어온 방식">${HOWS.slice(1).map(h => `<option ${h === e.how ? 'selected' : ''}>${h}</option>`).join('')}</select>로 들어옴</div>` : '<span></span>'}</div>`).join('')).join('')}
+      <h4>투수</h4>
+      ${r.pit.length ? r.pit.map((x, i) => `<div class="er"><span style="display:flex;gap:6px;align-items:center"><b style="white-space:nowrap;flex:none">${i + 1}.</b><select data-rpp="${i}" aria-label="${i + 1}번째 투수" style="min-height:40px;padding:4px 8px">${pOpt(x)}</select></span><button class="x" data-rpx="${i}" aria-label="${i + 1}번째 투수 지우기">✕</button>
+        <div class="nums"><input type="number" inputmode="numeric" min="1" max="15" data-rpf="${i}" value="${x.from}" aria-label="던지기 시작한 이닝">회부터 <input type="number" inputmode="numeric" min="0" max="15" data-rpt="${i}" value="${x.to || ''}" placeholder="끝" aria-label="마친 이닝">회까지 · 투구 수 <input type="number" inputmode="numeric" min="0" max="300" data-rpc="${i}" value="${x.pc === null ? '' : x.pc}" placeholder="안 셈" aria-label="투구 수">구</div></div>`).join('') : '<p class="small mute" style="margin:4px 0">투수 기록이 없어요.</p>'}
+      ${pl.length ? '<button id="rpAdd" style="min-height:40px;margin-top:6px">투수 한 명 더</button>' : ''}
+      <h4>교체 기록</h4>
+      ${r.subs.length ? r.subs.map((x, i) => `<div class="er"><span>${esc(x.kind)}${x.slot ? ' (' + x.slot + '번)' : ''}: ${x.out ? esc(nm(x.out)) + ' → ' : ''}${x.in ? esc(nm(x.in)) : ''}${x.pos ? ' ' + esc(x.pos) : ''}</span><button class="x" data-rbx="${i}" aria-label="교체 기록 지우기">✕</button>
+        <div class="nums"><input type="number" inputmode="numeric" min="1" max="15" data-rbi="${i}" value="${x.inn}" aria-label="교체한 이닝">회 <select data-rbh="${i}" aria-label="초 또는 말"><option value="top" ${x.half !== 'bot' ? 'selected' : ''}>초</option><option value="bot" ${x.half === 'bot' ? 'selected' : ''}>말</option></select></div></div>`).join('') + '<p class="small mute" style="margin:6px 0 0">교체 기록을 지우면 그 타순 기록에서도 같이 지워져요.</p>' : '<p class="small mute" style="margin:4px 0">교체 기록이 없어요.</p>'}
+    </div>`;
+    const jk = v => v.split(':').map(Number);
+    const ch = () => { bump(); draw(); };
+    $$('[data-rsx]').forEach(b => b.onclick = () => {
+      const [j, k] = jk(b.dataset.rsx), e = r.slots[j][k]; if (!e || !confirm(`${j + 1}번 타순의 ${nm(e)} 기록을 지울까요?`)) return;
+      r.slots[j].splice(k, 1);
+      const si = r.subs.findIndex(x => x.slot === j + 1 && x.in && same(x.in, e) && x.inn === e.inn); if (si >= 0) r.subs.splice(si, 1);
+      ch(); toast('지웠어요');
+    });
+    $$('[data-rsi]').forEach(e => e.onchange = () => { const [j, k] = jk(e.dataset.rsi); r.slots[j][k].inn = Math.max(1, Math.min(15, Math.round(num(e.value, 1)))); ch(); });
+    $$('[data-rsh]').forEach(e => e.onchange = () => { const [j, k] = jk(e.dataset.rsh); if (HOWS.includes(e.value)) r.slots[j][k].how = e.value; ch(); });
+    $$('[data-rpp]').forEach(e => e.onchange = () => { const i = num(e.dataset.rpp), v = e.value; if (v === 'x' || !pl[num(v)]) return; r.pit[i] = {...r.pit[i], ...pin(onAir(pl[num(v)]))}; ch(); });
+    $$('[data-rpf]').forEach(e => e.onchange = () => { const i = num(e.dataset.rpf); r.pit[i].from = Math.max(1, Math.min(15, Math.round(num(e.value, 1)))); ch(); });
+    $$('[data-rpt]').forEach(e => e.onchange = () => { const i = num(e.dataset.rpt); r.pit[i].to = Math.max(0, Math.min(15, Math.round(num(e.value)))); ch(); });
+    $$('[data-rpc]').forEach(e => e.onchange = () => { const i = num(e.dataset.rpc); r.pit[i].pc = e.value.trim() === '' ? null : Math.max(0, Math.min(300, Math.round(num(e.value)))); ch(); toast('투구 수를 고쳤어요'); });
+    $$('[data-rpx]').forEach(b => b.onclick = () => { const i = num(b.dataset.rpx); if (!confirm(`${i + 1}번째 투수 ${nm(r.pit[i])} 기록을 지울까요?`)) return; r.pit.splice(i, 1); ch(); toast('지웠어요'); });
+    const add = $('#rpAdd'); if (add) add.onclick = () => {
+      if (r.pit.length >= 15) return; const last = r.pit[r.pit.length - 1];
+      const used = new Set(r.pit.map(findP)); const p = pl.find((q, i) => !used.has(i)) || pl[0]; if (!p) return;
+      if (last && !last.to) last.to = last.from;
+      r.pit.push({...pin(onAir(p)), from: last ? Math.max(last.from, last.to || last.from) : 1, to: 0, pc: m.pcOn ? 0 : null}); ch();
+    };
+    $$('[data-rbx]').forEach(b => b.onclick = () => {
+      const i = num(b.dataset.rbx), x = r.subs[i]; if (!x || !confirm('이 교체 기록을 지울까요?')) return;
+      if (x.slot && x.in && r.slots[x.slot - 1]) { const sl = r.slots[x.slot - 1]; for (let k = sl.length - 1; k > 0; k--) if (same(sl[k], x.in) && sl[k].inn === x.inn) { sl.splice(k, 1); break; } }
+      r.subs.splice(i, 1); ch(); toast('지웠어요');
+    });
+    $$('[data-rbi]').forEach(e => e.onchange = () => { const i = num(e.dataset.rbi); r.subs[i].inn = Math.max(1, Math.min(15, Math.round(num(e.value, 1)))); ch(); });
+    $$('[data-rbh]').forEach(e => e.onchange = () => { const i = num(e.dataset.rbh); r.subs[i].half = e.value === 'bot' ? 'bot' : 'top'; ch(); });
   };
+  draw();
 }
 function startMatch(m) {
   if (live && !live.final && live.mid === m.id) { go('control'); return; }
