@@ -346,6 +346,7 @@ body.coverpage #boardStrip,body.coverpage #bdMeta{display:none!important}
   <div class="wrap">
     <div class="banner" id="homeBanner"></div>
     <div class="homemain">
+      <div id="joinHint"></div>
       <div class="duo">
         <button class="duoc cb" id="tileCtl" data-go="control"><span class="ic"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="17" y="5" width="30" height="54" rx="6" fill="#20262d" stroke="#9fb2a7" stroke-width="1.5"/><rect x="20.5" y="11" width="23" height="42" rx="2.5" fill="#eef5f0"/><rect x="24" y="14" width="16" height="10" rx="2" fill="#2fbf5b"/><text x="32" y="22" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff" font-family="sans-serif">+1</text><rect x="24" y="27" width="7" height="5" rx="1" fill="#c9d4cd"/><rect x="33" y="27" width="7" height="5" rx="1" fill="#c9d4cd"/><rect x="24" y="35" width="7" height="6" rx="1.5" fill="#2fbf5b"/><rect x="33" y="35" width="7" height="6" rx="1.5" fill="#e5483b"/><rect x="24" y="44" width="16" height="5" rx="1.5" fill="#f2c230"/><rect x="28" y="7.5" width="8" height="1.6" rx=".8" fill="#4a535c"/></svg></span><b>점수 조작 화면</b><small>경기 중 점수 누르기</small><span class="pill" id="ctlPill">실시간 경기 중 사용</span></button>
         <button class="duoc og" data-go="newgame"><span class="ic"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="7" width="27" height="35" rx="3" fill="#c98b55"/><rect x="11" y="11" width="21" height="28" rx="1.5" fill="#fff"/><rect x="15" y="4.5" width="13" height="6" rx="2" fill="#5b6770"/><g stroke="#2fbf5b" stroke-width="1.8" fill="none" stroke-linecap="round"><path d="M13.5 17l1.6 1.6 2.6-3"/><path d="M13.5 24l1.6 1.6 2.6-3"/></g><g stroke="#8a969e" stroke-width="1.8" stroke-linecap="round"><path d="M20 17h9M20 24h9M20 31h6"/></g><rect x="13.6" y="29.5" width="3.4" height="3.4" rx=".6" fill="none" stroke="#8a969e" stroke-width="1.4"/><circle cx="36" cy="36" r="8" fill="#fff" stroke="#d6dbd8" stroke-width="1.2"/><path d="M31.5 31.5c1.6 1.4 2.4 2.9 2.4 4.5s-.8 3.1-2.4 4.5M40.5 31.5c-1.6 1.4-2.4 2.9-2.4 4.5s.8 3.1 2.4 4.5" fill="none" stroke="#e5483b" stroke-width="1.2" stroke-dasharray="1.2 1"/></svg></span><b>경기 준비</b><small>상대팀, 라인업 미리 넣기</small><span class="pill">경기 전에</span></button>
@@ -403,7 +404,7 @@ body.coverpage #boardStrip,body.coverpage #bdMeta{display:none!important}
     <select id="tSty"><option value="dia">다이아몬드 강조</option><option value="slim">한 줄 막대</option><option value="line">이닝별 점수 상자</option><option value="basic">예전 모양</option></select>
     <label>선수 명단 <span class="small mute" id="plCount"></span></label>
     <p class="small mute" style="margin:0 0 8px">타순과 투수는 경기 만들 때 정해요. 이름을 방송에 안 내보내고 싶은 선수는 "이름 숨김"을 켜면 등번호만 나와요.</p>
-    <div class="row"><button id="plBulk" class="primary">명단 붙여넣기·파일</button><button id="plShare">다른 조작폰에 명단 보내기</button></div>
+    <div class="row"><button id="plBulk" class="primary">명단 붙여넣기·파일</button><button id="plShare">다른 기기에 지금 맞추기</button></div>
     <div id="plList" style="margin-top:8px"></div>
     <div class="row"><button id="plAdd">선수 한 명 추가</button></div>
     <label for="tOpps">자주 만나는 상대팀 (쉼표로 구분)</label><input id="tOpps" autocomplete="off" placeholder="예: 서울 리틀, 강남 유소년">
@@ -550,7 +551,7 @@ let adoptedMsg = '';
 if (P.get('t')) { try { const bin = atob(P.get('t').replace(/-/g, '+').replace(/_/g, '/')); const t = cleanTeam(JSON.parse(decodeURIComponent(escape(bin)))); const old = team.code; if (t.t >= team.t) { if (!t.logo) t.logo = team.logo; if (!t.lib.length) t.lib = team.lib; team = t; } team.code = t.code; LS.set('yb.team', team); if (old !== team.code) adoptedMsg = team.code; } catch (e) {} }
 // 점수가 오가는 팀 코드: 주소의 k가 있으면 그것, 없으면 이 폰의 팀 코드
 const KEY = /^[a-z0-9]{6,16}$/.test(P.get('k') || '') ? P.get('k') : team.code;
-if (KEY !== team.code && (P.get('use') === '1' || (!team.name && !team.players.length))) { team.code = KEY; LS.set('yb.team', team); if (P.get('use') === '1') adoptedMsg = KEY; }
+if (KEY !== team.code && (P.get('use') === '1' || (!team.name && !team.players.length))) { team.code = KEY; LS.set('yb.team', team); LS.set('yb.adopt', KEY); if (P.get('use') === '1') adoptedMsg = KEY; }
 // 팀 코드를 이 폰에 꼭 저장해요 (전에는 팀 설정을 고치기 전까지 저장되지 않아 새로고침마다 바뀌었어요)
 { const st = LS.get('yb.team', null); if (!st || st.code !== team.code) LS.set('yb.team', team); }
 // 주소에도 코드를 붙여 새로고침이나 즐겨찾기로 열어도 같은 코드를 써요
@@ -661,7 +662,7 @@ const curPit = g => g && g.rec && g.rec.pit.length ? g.rec.pit[g.rec.pit.length 
 const PC_ACTS = ['ball', 'strike', 'foul', 'out', 'next'];
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const BUILD = '20261218w';
+const BUILD = '20261218x';
 const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
@@ -769,11 +770,11 @@ function connectMq() {
     if (Sync.mq) { const old = Sync.mq; Sync.mq = null; try { old.end(true); } catch (e) {} }
     const c = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {reconnectPeriod: 3000, connectTimeout: 10000, keepalive: 20, clean: true});
     Sync.mq = c; Sync.downSince = Date.now();
-    c.on('connect', () => { if (Sync.mq !== c) return; Sync.downSince = 0; setChip('ok', '연결됨'); c.subscribe(Sync.topic, {qos: 1}); c.subscribe(rtcBase() + '/#', {qos: 0}); c.subscribe(batTopic(), {qos: 0}); if (route !== 'board') { c.subscribe(rosterTopic(), {qos: 1}); c.subscribe(gamesTopic(), {qos: 1}); if (matches.length) setTimeout(() => pushGames(true), 3000); } if (route === 'board' && !COVER_PAGE) { batStart(); batPub(); rtcSend('toCtl', {k: 'hello'}); } if (Mic.on) micOffer(); if (route === 'control' && live && !live.final && !isPractice()) setTimeout(() => { if (Sync.mq === c && c.connected && route === 'control' && live && !live.final && !isPractice()) publish(live); }, 2500); });
+    c.on('connect', () => { if (Sync.mq !== c) return; Sync.downSince = 0; setChip('ok', '연결됨'); c.subscribe(Sync.topic, {qos: 1}); c.subscribe(rtcBase() + '/#', {qos: 0}); c.subscribe(batTopic(), {qos: 0}); c.subscribe(teamTopic(), {qos: 1}); if (route !== 'board') { c.subscribe(rosterTopic(), {qos: 1}); c.subscribe(gamesTopic(), {qos: 1}); if (matches.length) setTimeout(() => pushGames(true), 3000); clearTimeout(teamSettle.t); pushTeam.wait = true; teamSettle.t = setTimeout(() => { if (Sync.mq === c) teamSettle(); }, 3500); } if (route === 'board' && !COVER_PAGE) { batStart(); batPub(); rtcSend('toCtl', {k: 'hello'}); } if (Mic.on) micOffer(); if (route === 'control' && live && !live.final && !isPractice()) setTimeout(() => { if (Sync.mq === c && c.connected && route === 'control' && live && !live.final && !isPractice()) publish(live); }, 2500); });
     c.on('reconnect', () => { if (Sync.mq === c) setChip('loc', '다시 연결 중'); });
     c.on('offline', () => { if (Sync.mq !== c) return; if (!Sync.downSince) Sync.downSince = Date.now(); setChip('err', '연결 끊김'); });
     c.on('close', () => { if (Sync.mq === c && !Sync.downSince) Sync.downSince = Date.now(); });
-    c.on('message', (tp, buf) => { if (Sync.mq !== c) return; let g = null; try { g = JSON.parse(String(buf)); } catch (e) { return; } if (tp === batTopic()) { if (!(route === 'board' && (batMine || COVER_PAGE))) applyBat(g); return; } if (tp === rosterTopic()) { if (route !== 'board') applyRoster(g); return; } if (tp === gamesTopic()) { if (route !== 'board') applyGames(g); return; } if (tp !== Sync.topic) { onRtc(tp, g); return; } Sync.lastRx = Date.now(); Sync.everRx = true; onRemoteLive(g, true); updMeta(); });
+    c.on('message', (tp, buf) => { if (Sync.mq !== c) return; let g = null; try { g = JSON.parse(String(buf)); } catch (e) { return; } if (tp === batTopic()) { if (!(route === 'board' && (batMine || COVER_PAGE))) applyBat(g); return; } if (tp === teamTopic()) { applyTeam(g); return; } if (tp === rosterTopic()) { if (route !== 'board') applyRoster(g); return; } if (tp === gamesTopic()) { if (route !== 'board') applyGames(g); return; } if (tp !== Sync.topic) { onRtc(tp, g); return; } Sync.lastRx = Date.now(); Sync.everRx = true; onRemoteLive(g, true); updMeta(); });
   } catch (e) { setChip('err', '서버 연결 실패'); }
 }
 function mqTick() {
@@ -1227,6 +1228,8 @@ function renderShare() {
 }
 function renderHome() {
   renderBanner(); renderShare();
+  const jh = $('#joinHint');
+  if (jh) { jh.innerHTML = !team.name && !team.players.length && !isClaude() ? '<div class="notice" style="margin:0 0 2px">다른 기기에서 이미 팀을 설정했나요? 같은 팀 코드로 맞추면 팀 설정, 명단, 경기 기록을 모두 받아와요.<button id="jhGo" class="primary" style="width:100%;margin-top:8px">팀 코드 맞추기</button></div>' : ''; const b = $('#jhGo'); if (b) b.onclick = () => joinSheet(false); }
   const on = !!(live && !live.final), pill = $('#ctlPill');
   if (pill) pill.innerHTML = on ? `<i class="ldot"></i>지금 중계 중 ${num(live.r.away)}:${num(live.r.home)}` : '실시간 경기 중 사용';
   const c = $('#recCard'), list = homeRecs(), sub = $('#recSub'), cnt = $('#recCount');
@@ -1431,6 +1434,7 @@ function renderAfter() {
 function saveTeam() {
   team.t = Date.now(); LS.set('yb.team', team);
   clearTimeout(saveTeam.t); saveTeam.t = setTimeout(() => { if (Sync.mode === 'db') wTeam(team); }, 700);
+  pushTeam();
 }
 function fillTeam() {
   $('#tName').value = team.name; $('#tShort').value = team.short; $('#tColor').value = team.color; $('#tInn').value = String(team.innings); $('#tSty').value = team.sty; drawTeamEmb();
@@ -1516,14 +1520,48 @@ $('#plBulk').onclick = () => {
     toast(`선수 ${team.players.length}명이 명단에 있어요`);
   };
 };
+// 팀 설정 전체(이름, 색, SOOP 주소, 명단, 상대팀 목록)를 같은 팀 코드 기기끼리 저절로 맞춰요.
+// 브로커에 남겨 두고(retain), 이 기기가 더 새 것을 갖고 있으면 열 때마다 다시 올려요. 이름 숨김 선수는 등번호만 가요
+const teamTopic = () => 'ybcast/v1/' + KEY + '/team';
+let teamHeard = false;
+function teamOut() {
+  const d = {name: team.name, short: team.short, color: team.color, innings: team.innings, opps: team.opps, soopName: team.soopName, soopUrl: team.soopUrl, sty: team.sty, pcOn: team.pcOn,
+    players: team.players.map(p => ({no: p.no, name: p.hide ? '' : p.name, hide: p.hide, gr: p.gr})), logo: team.logo, lib: team.lib};
+  let msg = {by: DEV, t: num(team.t), rosterT: num(team.rosterT), v: 1, d};
+  if (JSON.stringify(msg).length > 180000) { d.lib = team.lib.map(x => ({...x, logo: ''})); msg.noLibLogo = true; }
+  if (JSON.stringify(msg).length > 180000) { delete d.logo; msg.noLogo = true; }
+  return JSON.stringify(msg);
+}
+function pushTeam(now) {
+  clearTimeout(pushTeam.t);
+  if (pushTeam.wait || !(num(team.t) > 0) || route === 'board') return;
+  pushTeam.t = setTimeout(() => { if (Sync.mode === 'mq' && Sync.mq && Sync.mq.connected) try { Sync.mq.publish(teamTopic(), teamOut(), {retain: true, qos: 1}); } catch (e) {} }, now ? 0 : 900);
+}
+function teamSettle() { pushTeam.wait = false; if (LS.get('yb.adopt', '') === KEY) LS.set('yb.adopt', ''); pushTeam(true); }
+function applyTeam(m) {
+  if (!m || typeof m !== 'object' || !m.d || m.by === DEV) return;
+  const adopting = LS.get('yb.adopt', '') === KEY;
+  teamHeard = true;
+  if (!(num(m.t) > num(team.t)) && !adopting) { if (num(team.t) > num(m.t)) pushTeam(); return; }
+  const old = team, d = m.d;
+  const nt = cleanTeam({...old, ...d, code: old.code, t: num(m.t), rosterT: num(m.rosterT), lastLu: old.lastLu, lastPit: old.lastPit});
+  if (m.noLogo) nt.logo = old.logo;
+  if (m.noLibLogo) nt.lib = nt.lib.map(x => { const o = old.lib.find(y => y.name === x.name); return o && o.logo ? {...x, logo: o.logo} : x; });
+  nt.players = nt.players.map(p => { if (p.hide && !p.name) { const o = old.players.find(x => x.no === p.no && x.name); if (o) p.name = o.name; } return p; });
+  team = nt; LS.set('yb.team', team);
+  if (adopting) { LS.set('yb.adopt', ''); pushTeam.wait = false; }
+  if (route === 'team' && !document.activeElement?.closest('#teamBody')) fillTeam();
+  if (route === 'home') renderHome();
+  if (route === 'newgame') renderNewGame();
+  if (route !== 'board') toast(adopting ? `팀 설정을 받아왔어요 (${team.name || '팀'} · 선수 ${team.players.length}명)` : '다른 기기에서 바꾼 팀 설정을 받았어요');
+}
 // 같은 팀 코드를 쓰는 다른 조작폰과 명단 같이 쓰기 (이름 숨김 선수는 등번호만 보내요)
 const rosterTopic = () => 'ybcast/v1/' + KEY + '/roster';
 $('#plShare').onclick = () => {
   if (Sync.mode === 'db') { toast('이 화면에서는 팀 설정이 저절로 같이 쓰여요'); return; }
   if (!(Sync.mq && Sync.mq.connected)) { toast('인터넷에 연결된 뒤 다시 눌러 주세요'); return; }
-  if (!confirm(`선수 ${team.players.length}명 명단을 같은 팀 코드(${keyTail()})를 쓰는 다른 조작폰에 보낼까요? 이름 숨김 선수는 등번호만 가요.`)) return;
-  team.rosterT = Date.now(); saveTeam();
-  try { Sync.mq.publish(rosterTopic(), JSON.stringify({t: team.rosterT, by: DEV, players: team.players.map(p => ({no: p.no, name: p.hide ? '' : p.name, hide: p.hide, gr: p.gr}))}), {retain: true, qos: 1}); toast('명단을 보냈어요. 다른 조작폰에서 앱을 열면 받아요'); } catch (e) { toast('보내지 못했어요'); }
+  team.rosterT = Date.now(); saveTeam(); pushTeam(true);
+  try { Sync.mq.publish(rosterTopic(), JSON.stringify({t: team.rosterT, by: DEV, players: team.players.map(p => ({no: p.no, name: p.hide ? '' : p.name, hide: p.hide, gr: p.gr}))}), {retain: true, qos: 1}); toast('팀 설정과 명단을 보냈어요. 같은 팀 코드 기기에 저절로 맞춰져요'); } catch (e) { toast('보내지 못했어요'); }
 };
 // 경기 데이터도 같은 팀 코드를 쓰는 조작폰끼리 저절로 나눠요 (이름 숨김 선수는 등번호만, 엠블럼 사진은 빼고)
 const gamesTopic = () => 'ybcast/v1/' + KEY + '/games';
@@ -1557,9 +1595,17 @@ function applyRoster(m) {
   if (route === 'team') renderPlayers();
   toast(`다른 조작폰에서 보낸 선수 명단을 받았어요 (${team.players.length}명)`);
 }
+// 다른 기기에서 이미 쓰는 팀 코드로 맞추면 팀 설정, 명단, 경기 기록을 모두 받아와요
+function joinSheet(first) {
+  sheet(`<h3>이미 팀 코드가 있나요?</h3><p class="small" style="margin:0 0 8px">다른 폰이나 노트북에서 이 앱으로 팀을 설정했다면 그 팀 코드로 맞춰 주세요. 팀 설정, 선수 명단, 경기 기록을 모두 받아와요.</p>
+    <ol class="small" style="margin:0 0 10px;padding-left:20px"><li>설정해 둔 기기에서 <b>팀 설정</b>을 열어요.</li><li><b>다른 기기 카메라로 찍을 QR</b>을 이 폰 카메라로 찍거나, 거기 보이는 팀 코드를 아래에 넣어요.</li></ol>
+    <label for="frCode">팀 코드</label><input id="frCode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" placeholder="예: abcd1234ef"><button class="primary" id="frUse" style="width:100%;margin-top:10px">이 코드로 맞추고 받아오기</button><button id="frNew" data-close style="width:100%;margin-top:8px">${first ? '처음이에요 (새로 시작)' : '닫기'}</button>`);
+  $('#frUse').onclick = () => { const v = cleanCode($('#frCode').value); if (!/^[a-z0-9]{6,16}$/.test(v)) { toast('영어 소문자와 숫자로 6~16자를 넣어 주세요'); return; } if (v === KEY) { toast('이미 같은 코드를 쓰고 있어요'); return; } useCode(v, 'home'); };
+}
 function cleanCode(v) { return String(v || '').trim().toLowerCase().replace(/[^a-z0-9]/g, ''); }
 function useCode(v, from) {
-  team.code = v; saveTeam();
+  // 코드만 바꾸고 시간은 그대로 둬요. 그래야 그 코드에 이미 있는 팀 설정을 받아와요
+  team.code = v; LS.set('yb.team', team); LS.set('yb.adopt', v);
   if (isClaude() || !location.protocol.startsWith('http')) { location.reload(); return; }
   location.href = baseUrl() + '?k=' + v + '#' + (from || 'team');
 }
@@ -2045,12 +2091,9 @@ if (route !== 'board') {
     bar.style.cssText = 'position:fixed;left:10px;right:10px;bottom:10px;z-index:40;background:var(--card,#fff);color:inherit;border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 6px 24px rgba(0,0,0,.25)';
     bar.innerHTML = `<p class="small" style="margin:0 0 8px">이 주소는 팀 코드 <b>${esc(KEY)}</b>를 써요. 이 기기에 저장된 코드는 <b>${esc(team.code)}</b>예요. 이 기기도 ${esc(KEY)}로 계속 쓸까요?</p><div class="row"><button class="primary" id="kbUse">계속 쓰기</button><button id="kbNo">이번만</button></div>`;
     document.body.appendChild(bar);
-    $('#kbUse').onclick = () => { team.code = KEY; saveTeam(); bar.remove(); toast('이 기기도 팀 코드 ' + KEY + '(으)로 맞췄어요'); };
+    $('#kbUse').onclick = () => { team.code = KEY; LS.set('yb.team', team); LS.set('yb.adopt', KEY); teamHeard = false; pushTeam.wait = true; setTimeout(teamSettle, 3500); bar.remove(); toast('이 기기도 팀 코드 ' + KEY + '(으)로 맞췄어요'); };
     $('#kbNo').onclick = () => bar.remove();
-  } else if (FIRST_RUN && !P.get('k') && !isClaude() && route === 'home') {
-    sheet(`<h3>이미 팀 코드가 있나요?</h3><p class="small" style="margin:0 0 10px">다른 폰이나 노트북에서 이 앱을 쓰고 있다면, 그 기기의 팀 설정에 있는 팀 코드를 넣어 주세요. 그래야 점수판 주소가 같아요.</p><label for="frCode">팀 코드</label><input id="frCode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" placeholder="예: abcd1234ef"><button class="primary" id="frUse" style="width:100%;margin-top:10px">이 코드 쓰기</button><button id="frNew" data-close style="width:100%;margin-top:8px">처음이에요 (새 코드 쓰기)</button>`);
-    $('#frUse').onclick = () => { const v = cleanCode($('#frCode').value); if (!/^[a-z0-9]{6,16}$/.test(v)) { toast('영어 소문자와 숫자로 6~16자를 넣어 주세요'); return; } useCode(v, 'home'); };
-  }
+  } else if (FIRST_RUN && !P.get('k') && !isClaude() && route === 'home') joinSheet(true);
 }
 }
 </script>
