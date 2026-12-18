@@ -401,7 +401,7 @@ const ACT = {
 };
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const BUILD = '20261218d';
+const BUILD = '20261218e';
 const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
@@ -494,11 +494,11 @@ function connectMq() {
     if (Sync.mq) { const old = Sync.mq; Sync.mq = null; try { old.end(true); } catch (e) {} }
     const c = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {reconnectPeriod: 3000, connectTimeout: 10000, keepalive: 20, clean: true});
     Sync.mq = c; Sync.downSince = Date.now();
-    c.on('connect', () => { if (Sync.mq !== c) return; Sync.downSince = 0; setChip('ok', '연결됨'); c.subscribe(Sync.topic, {qos: 1}); if (route === 'control' && live && !live.final && !isPractice()) publish(live); });
+    c.on('connect', () => { if (Sync.mq !== c) return; Sync.downSince = 0; setChip('ok', '연결됨'); c.subscribe(Sync.topic, {qos: 1}); c.subscribe(rtcBase() + '/#', {qos: 0}); if (route === 'board') rtcSend('toCtl', {k: 'hello'}); if (Mic.on) micOffer(); if (route === 'control' && live && !live.final && !isPractice()) publish(live); });
     c.on('reconnect', () => { if (Sync.mq === c) setChip('loc', '다시 연결 중'); });
     c.on('offline', () => { if (Sync.mq !== c) return; if (!Sync.downSince) Sync.downSince = Date.now(); setChip('err', '연결 끊김'); });
     c.on('close', () => { if (Sync.mq === c && !Sync.downSince) Sync.downSince = Date.now(); });
-    c.on('message', (tp, buf) => { if (Sync.mq !== c) return; let g = null; try { g = JSON.parse(String(buf)); } catch (e) { return; } Sync.lastRx = Date.now(); Sync.everRx = true; onRemoteLive(g, true); updMeta(); });
+    c.on('message', (tp, buf) => { if (Sync.mq !== c) return; let g = null; try { g = JSON.parse(String(buf)); } catch (e) { return; } if (tp !== Sync.topic) { onRtc(tp, g); return; } Sync.lastRx = Date.now(); Sync.everRx = true; onRemoteLive(g, true); updMeta(); });
   } catch (e) { setChip('err', '서버 연결 실패'); }
 }
 function mqTick() {
@@ -513,6 +513,97 @@ function mqTick() {
     try { c.unsubscribe(Sync.topic, () => { if (Sync.mq === c) c.subscribe(Sync.topic, {qos: 1}); }); } catch (e) {}
   } else if (route === 'control' && live && !live.final && !isPractice() && now - Sync.lastPub > 15000) publish(live);
   updMeta();
+}
+/* ---------- 조작폰 마이크 해설 (시험 중) ----------
+   조작폰 마이크 소리를 WebRTC로 점수판 페이지에 보내고, 점수판 페이지가 소리를 내요.
+   프리즘 웹 위젯이 페이지 소리를 방송에 섞어 주는지는 시험이 필요해요. 신호는 같은 MQTT 서버로 주고받아요. */
+const ICE = [{urls: 'stun:stun.l.google.com:19302'}];
+const rtcBase = () => 'ybcast/v1/' + KEY + '/rtc';
+const Mic = {on: false, stream: null, pc: null, sid: '', state: '꺼짐', lock: null, lastOffer: 0};
+const Brd = {pc: null, sid: '', audio: null, needTap: false};
+function rtcSend(dir, m) { try { if (Sync.mq && Sync.mq.connected) Sync.mq.publish(rtcBase() + '/' + dir, JSON.stringify(m), {qos: 0, retain: false}); } catch (e) {} }
+function waitIce(pc) { return new Promise(res => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 2500); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); }); }
+function micUi(st) { if (st) Mic.state = st; const el = $('#micState'); if (el) el.textContent = Mic.state; const b = $('#micBtn'); if (b) { b.textContent = Mic.on ? '해설 마이크 끄기' : '해설 마이크 켜기'; b.classList.toggle('on', Mic.on); } }
+async function micStart() {
+  if (isClaude() || Sync.mode !== 'mq') { toast('공개 주소로 연 앱에서만 돼요'); return; }
+  if (!navigator.mediaDevices || !window.RTCPeerConnection) { micUi('이 브라우저는 안 돼요. 크롬으로 열어 주세요'); return; }
+  try { Mic.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}, video: false}); }
+  catch (e) { micUi('마이크 권한이 없어요. 주소창 자물쇠에서 마이크를 허용해요'); return; }
+  Mic.on = true; micUi('점수판 찾는 중');
+  try { Mic.lock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  micOffer();
+}
+function micStop() {
+  Mic.on = false; try { Mic.pc && Mic.pc.close(); } catch (e) {} Mic.pc = null;
+  if (Mic.stream) Mic.stream.getTracks().forEach(t => t.stop()); Mic.stream = null;
+  try { Mic.lock && Mic.lock.release(); } catch (e) {} Mic.lock = null;
+  rtcSend('toBoard', {k: 'bye'}); micUi('꺼짐');
+}
+async function micOffer() {
+  if (!Mic.on || !Mic.stream) return;
+  Mic.lastOffer = Date.now();
+  try { Mic.pc && Mic.pc.close(); } catch (e) {}
+  const pc = new RTCPeerConnection({iceServers: ICE}); Mic.pc = pc; Mic.sid = rid(8);
+  Mic.stream.getTracks().forEach(t => pc.addTrack(t, Mic.stream));
+  pc.onconnectionstatechange = () => {
+    if (Mic.pc !== pc) return;
+    const s = pc.connectionState;
+    if (s === 'connected') micUi('점수판으로 해설 나가는 중');
+    else if (s === 'failed' || s === 'disconnected') micUi('끊김, 다시 잇는 중');
+  };
+  try { await pc.setLocalDescription(await pc.createOffer()); await waitIce(pc); } catch (e) { micUi('연결 준비 실패'); return; }
+  if (Mic.pc !== pc) return;
+  rtcSend('toBoard', {k: 'offer', sid: Mic.sid, sdp: pc.localDescription.sdp});
+}
+setInterval(() => { if (Mic.on && (!Mic.pc || Mic.pc.connectionState !== 'connected') && Date.now() - Mic.lastOffer > 12000) micOffer(); }, 3000);
+function boardAudio() {
+  if (!Brd.audio) { Brd.audio = document.createElement('audio'); Brd.audio.autoplay = true; Brd.audio.setAttribute('playsinline', ''); document.body.appendChild(Brd.audio); }
+  return Brd.audio;
+}
+function tryPlay(a) { const p = a.play(); if (p && p.catch) p.then(() => tapUi(false)).catch(() => tapUi(true)); }
+function tapUi(on) {
+  let b = $('#tapSound');
+  if (!on) { if (b) b.remove(); return; }
+  if (b) return;
+  b = document.createElement('button'); b.id = 'tapSound'; b.textContent = '해설 소리 켜기 (한 번 누르기)';
+  b.style.cssText = 'position:fixed;left:8px;bottom:8px;font-size:12px;padding:6px 10px;border-radius:8px;opacity:.85;z-index:9';
+  b.onclick = () => { if (Brd.audio) tryPlay(Brd.audio); beep(true); };
+  ($('#v-board') || document.body).appendChild(b);
+}
+let actx = null;
+function beep(silent) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    if (silent) return;
+    const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; g.gain.value = 0.25;
+    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 1.2);
+    if (actx.state !== 'running') tapUi(true);
+  } catch (e) {}
+}
+async function onRtc(tp, m) {
+  if (!m || typeof m !== 'object') return;
+  const dir = tp.slice(rtcBase().length + 1);
+  if (dir === 'toBoard' && route === 'board') {
+    if (m.k === 'beep') { beep(false); rtcSend('toCtl', {k: 'beeped'}); return; }
+    if (m.k === 'bye') { try { Brd.pc && Brd.pc.close(); } catch (e) {} Brd.pc = null; return; }
+    if (m.k === 'offer' && typeof m.sdp === 'string' && m.sdp.length < 20000) {
+      try { Brd.pc && Brd.pc.close(); } catch (e) {}
+      const pc = new RTCPeerConnection({iceServers: ICE}); Brd.pc = pc; Brd.sid = String(m.sid || '');
+      pc.ontrack = e => { const a = boardAudio(); a.srcObject = e.streams[0] || new MediaStream([e.track]); tryPlay(a); };
+      try {
+        await pc.setRemoteDescription({type: 'offer', sdp: m.sdp});
+        await pc.setLocalDescription(await pc.createAnswer()); await waitIce(pc);
+        if (Brd.pc === pc) rtcSend('toCtl', {k: 'answer', sid: Brd.sid, sdp: pc.localDescription.sdp});
+      } catch (e) {}
+    }
+  } else if (dir === 'toCtl') {
+    if (m.k === 'hello' && Mic.on) micOffer();
+    if (m.k === 'beeped') toast('점수판이 시험음을 냈어요. 방송에서 들리는지 확인해요');
+    if (m.k === 'answer' && Mic.on && Mic.pc && m.sid === Mic.sid && typeof m.sdp === 'string') {
+      try { await Mic.pc.setRemoteDescription({type: 'answer', sdp: m.sdp}); micUi('점수판과 잇는 중'); } catch (e) {}
+    }
+  }
 }
 function updMeta() {
   const el = $('#bdMeta'); if (!el || route !== 'board' || isClaude()) { if (el) el.textContent = ''; return; }
@@ -591,7 +682,7 @@ function show() {
   if (r === 'team') fillTeam();
   if (r === 'newgame') renderNewGame();
   if (r === 'control' || r === 'practice') renderControl();
-  if (r === 'board') renderBoard();
+  if (r === 'board') { renderBoard(); rtcSend('toCtl', {k: 'hello'}); }
   if (r !== 'board') scrollTo(0, 0);
   keepAwake(r === 'control' || r === 'board' || r === 'practice');
 }
@@ -644,32 +735,32 @@ const MODES = [
 const D1 = '중계폰', D2 = '조작폰', D3 = '노트북';
 const GUIDES = {
   m1: {name: '1번 두 대로 중계', steps: [
-    {ph: 0, dev: [D1, D2], t: '준비물을 확인하세요', d: '<ul><li>중계폰 (노트10·20 공기계)</li><li>조작폰 (내 폰)</li><li>삼각대와 폰 거치대</li><li>보조배터리와 긴 충전 케이블</li><li>넉넉한 데이터 요금제 (2시간 경기에 약 2.5GB)</li><li>해설을 하려면 블루투스 이어폰 마이크</li></ul>', fix: ['공기계가 아직 없다면 집에 있는 안드로이드 폰 두 대로 먼저 시험해 봐요.', '처음이라 부담되면 2번 조작폰 하나로 중계부터 해 봐요.']},
+    {ph: 0, dev: [D1, D2], t: '준비물을 확인하세요', d: '<ul><li>중계폰 (노트10·20 공기계)</li><li>조작폰 (내 폰)</li><li>삼각대와 폰 거치대</li><li>보조배터리와 긴 충전 케이블</li><li>넉넉한 데이터 요금제 (2시간 경기에 약 2.5GB)</li></ul>', fix: ['공기계가 아직 없다면 집에 있는 안드로이드 폰 두 대로 먼저 시험해 봐요.', '처음이라 부담되면 2번 조작폰 하나로 중계부터 해 봐요.']},
     {ph: 0, dev: [D1], t: '중계폰에 프리즘 라이브 스튜디오를 설치하세요', d: '<p>플레이스토어에서 "PRISM Live Studio"(네이버 프리즘)를 찾아 <b>중계폰에만</b> 설치하고 로그인해요. 무료로 써요.</p><p>조작폰에는 설치할 게 없어요.</p>', fix: ['한글로 안 나오면 영어로 PRISM Live Studio를 검색해요.', '처음 열 때 카메라와 마이크 권한을 허용해요.']},
     {ph: 0, dev: [D1], t: '중계폰에 SOOP 방송 주소를 넣으세요', d: '<p><b>중계폰</b> 프리즘에서 라이브 방송 준비 화면으로 가요. 방송 모드는 버추얼(VTuber)이 아니라 <b>카메라</b>를 골라요. 방송할 채널을 고르는 곳에서 <b>사용자 지정 RTMP</b>(Custom RTMP)를 골라요.</p><p>SOOP의 <b>외부장치 방송 설정</b> > RTMP 설정에서 <b>RTMP 서버 URL</b>을 서버 주소 칸에, <b>스트림 이름</b>을 스트림 키 칸에 붙여넣어요. SOOP에서는 스트림키를 "스트림 이름"이라고 불러요. 점으로 가려져 있으면 옆의 눈 모양 아이콘을 눌러요.</p>', warn: '스트림 이름(스트림키)은 비밀번호와 같아요. 아무에게도 보내지 마세요. 이 앱에도 저장하지 않아요.', test: true, fix: ['메뉴 이름이 조금 다르면 채널 추가나 RTMP라고 쓰인 곳을 찾아요.', '외부장치 방송 설정이 안 보이면 팀 SOOP 계정으로 로그인했는지 확인해요.', '스트림 이름이 점으로만 보이면 옆의 눈 모양 아이콘을 눌러요.', '무료판은 프리즘 워터마크가 50초마다 10초씩 나오고, 방송 끝에 프리즘 마무리 화면이 붙어요.']},
     {ph: 0, dev: [D2, D1], t: '조작폰 점수판 주소를 중계폰 프리즘에 넣으세요', d: '<p><b>조작폰</b>에서 아래 <b>점수판 QR 보기</b>를 눌러요. <b>중계폰</b> 카메라로 그 QR을 비추면 점수판 주소가 열려요. QR이 안 되면 같은 창의 <b>주소 보내기</b>로 카톡이나 퀵 쉐어로 보내요.</p><p>중계폰에서 열린 주소를 복사하고, 프리즘 방송 준비 화면을 왼쪽으로 밀어 <b>마이 스튜디오</b>에서 <b>위젯</b>, <b>웹</b>을 차례로 골라 붙여넣어요. 점수판을 화면 위쪽으로 끌어 크기를 맞추고, 프리즘 워터마크 자리와 겹치지 않게 둬요.</p><p>점수판 주소는 팀 코드로 정해져서 매 경기 같아요. 한 번 넣어 두면 다음 경기부터는 이 단계를 건너뛰어요.</p>', act: 'qrBoard', test: true, fix: ['점수판에 나오는 코드 네 자리와 조작 화면 위쪽 연결됨 옆 네 자리가 같아야 해요. 다르면 조작폰에서 주소를 다시 보내 위젯을 바꿔요.', '점수가 안 바뀌면 중계폰 크롬에서 받은 주소를 열어 봐요. 크롬에서는 바뀌는데 프리즘에서만 안 바뀌면 캡처해 알려 주세요.', '점수판 뒤가 까맣거나 하얗게 나오면 화면을 캡처해 두고 알려 주세요.']},
     {ph: 0, dev: [D1, D2], t: '중계폰을 설정하고 30분 리허설하세요', d: '<p>중계폰에서 프리즘의 배터리 사용을 "제한 없음"으로 바꾸고, 절전 모드를 끄고, 화면 꺼짐 시간을 가장 길게 해요.</p><p>그다음 30분짜리 비공개 테스트 방송을 하면서 조작폰으로 점수를 누르고, 그 사이 조작폰으로 전화도 받고 다른 앱도 써 봐요. SOOP 다시보기에서 영상, 소리, 점수판이 끝까지 이어지고 누른 점수가 바로 바뀌면 통과예요.</p>', test: true, fix: ['조작폰으로 전화를 받을 때 방송이 끊기면 중계폰에 데이터 함께쓰기 유심을 넣는 방법이 있어요.', '중간에 방송이 멈추면 중계폰 화면이 꺼지지 않았는지, 프리즘이 앞에 떠 있는지 확인해요.']},
     {ph: 1, dev: [D1], t: '삼각대를 세우세요', d: '<p>백네트 뒤 높은 곳이나 1루·3루 쪽 관중석 위쪽에 삼각대를 세워요. 홈플레이트와 내야가 한 화면에 들어오게 가로로 고정해요.</p><p>그물이 렌즈에 닿지 않게 30cm 이상 떨어뜨려요.</p>', fix: ['그물에 초점이 맞으면 렌즈를 그물에 바짝 붙이거나 더 멀리 떨어뜨려 봐요.', '햇빛이 렌즈에 바로 들어오지 않는 쪽을 골라요.']},
     {ph: 1, dev: [D2, D1], t: '조작폰의 핫스팟을 켜고 중계폰을 연결하세요', d: '<p>조작폰 핫스팟을 켜고, 중계폰 와이파이에서 조작폰 핫스팟을 골라요.</p><p>중계폰에 데이터 함께쓰기 유심을 넣으면 핫스팟 없이 중계폰 혼자 인터넷을 써요. 요금제마다 달라서 통신사에 확인해야 해요.</p>', test: true, fix: ['중계폰이 핫스팟을 못 찾으면 조작폰 핫스팟 이름과 비밀번호를 다시 확인해요.', '야구장 전파가 약하면 조작폰을 관중석 위쪽으로 옮겨 봐요.']},
-    {ph: 1, dev: [D1], t: '해설 마이크를 연결하세요 (하는 날만)', d: '<p>블루투스 이어폰을 중계폰에 연결하고, 테스트 방송으로 목소리가 방송에 들어가는지 들어 봐요. 프리즘에서 블루투스 마이크가 되는지는 집에서 먼저 시험해야 해요.</p><p>해설을 안 하면 건너뛰어요.</p>', test: true, fix: ['블루투스 마이크 소리가 안 들어가면 유선 이어폰 마이크를 써 봐요.', '블루투스는 10m 안팎에서만 잘 돼요. 삼각대 가까이 앉아요.', '블루투스를 고르면 야구장 소리가 작아질 수 있어요. 리허설 때 다시보기로 들어 봐요.']},
     {ph: 1, dev: [D2], t: '조작폰에서 오늘 경기를 만드세요', d: '<p>이 앱에서 상대팀, 장소, 선공·후공을 고르면 중계폰 화면의 점수판에 바로 떠요.</p>', act: 'newgame', fix: ['중계폰 점수판이 안 바뀌면 두 폰이 모두 인터넷에 연결돼 있는지 확인해요.', '조작 화면 오른쪽 위 연결 표시가 "연결됨"인지 봐요.']},
     {ph: 1, dev: [D1], t: '테스트하고 방송을 시작하세요', d: '<p>중계폰에서 1분간 화면과 소리, 점수판을 확인하고, 방송 제목을 넣고 시작을 눌러요. 시작한 뒤에는 중계폰을 만지지 않아요.</p><p>팀 단톡방에 보낼 시청 안내 문구는 아래 버튼으로 복사해서 직접 보내요.</p>', act: 'msg', fix: ['방송 시작이 안 되면 중계폰이 핫스팟에 붙어 있는지 확인해요.', '프리즘의 사용자 지정 RTMP에 RTMP 서버 URL과 스트림 이름이 들어가 있는지 확인해요.', '중계폰 화면이 꺼지지 않게 켜 두었는지 확인해요.']},
     {ph: 1, dev: [D2], t: '경기 중에는 조작 화면에서 점수를 누르세요', d: '<p>조작폰 크롬에서 이 앱의 점수 조작 화면을 열어 점수와 볼카운트를 눌러요. 전화를 받거나 다른 앱을 써도 방송은 그대로 나가요.</p><p>점수는 조작폰 화면이 아니라 <b>실제 경기를 보고</b> 눌러요. 방송은 몇 초 늦게 보여요.</p><p>다른 앱을 보면서 점수도 누르고 싶으면 조작 화면만 갤럭시 팝업 화면으로 띄워요. 30분마다 중계폰을 확인하라는 알림이 조작 화면에 떠요.</p>', act: 'control', fix: ['점수를 잘못 눌렀으면 맨 아래 가운데 되돌리기를 눌러요.', '숫자가 꼬였으면 숫자 고치기에서 직접 맞춰요.']},
     {ph: 1, dev: [D1, D2], t: '방송을 끝내세요', d: '<p>조작 화면 메뉴에서 경기 종료를 눌러 최종 점수를 남기고, 중계폰 프리즘에서 방송 종료를 누른 뒤 조작폰 핫스팟을 꺼요.</p>', act: 'after', fix: ['방송 종료를 깜빡하면 데이터가 계속 나가요. 중계폰 화면에서 꼭 확인해요.']}
   ]},
   m1c: {name: '1번 해설 모드', steps: [
-    {ph: 0, dev: [D1, D2], t: '준비물을 확인하세요', d: '<ul><li>중계폰 (공기계)과 조작폰</li><li>삼각대와 폰 거치대</li><li>보조배터리 두 개와 충전 케이블</li><li>넉넉한 데이터 요금제</li></ul><p>해설 모드에서는 조작폰이 중계폰 영상을 받아 방송하고, 조작폰 마이크로 해설해요.</p><p>해설 모드를 무료로 하는 방법은 아직 시험 중이에요. 카메라파이로 받으면 소리까지 오지만 점수판 얹기가 유료이고, 프리즘으로 받으면 점수판은 무료지만 야구장 소리가 안 올 수 있어요.</p>', fix: ['조작폰을 경기 중에 자유롭게 쓰고 싶거나 점수판이 꼭 필요하면 기본 1번 방식이 나아요.']},
-    {ph: 0, dev: [D1, D2], t: '두 폰 모두 카메라파이 라이브를 설치하세요', d: '<p>두 폰 모두 플레이스토어에서 카메라파이 라이브를 설치해요. 다른 폰 영상을 받는 기능은 베타예요.</p>', test: true, fix: ['영상 받기 메뉴가 안 보이면 카메라파이를 최신 버전으로 업데이트해요.']},
-    {ph: 0, dev: [D2], t: '조작폰에 SOOP 방송 주소를 넣으세요', d: '<p><b>조작폰</b> 카메라파이 첫 화면 위쪽에서 <b>카메라</b>를 골라요. <b>화면</b>을 고르면 폰 화면이 방송되니 고르지 않아요. 아래 플랫폼에서 <b>SOOP</b>을 눌러요. SOOP 로그인만 나오면 팀 SOOP 계정으로 로그인하면 돼요(시험 필요).</p><p>주소를 직접 넣으라고 나오면, SOOP의 <b>외부장치 방송 설정</b> > RTMP 설정에서 <b>RTMP 서버 URL</b>과 <b>스트림 이름</b>을 복사해 넣어요. SOOP에서는 스트림키를 "스트림 이름"이라고 불러요. 점으로 가려져 있으면 옆의 눈 모양 아이콘을 눌러요.</p>', warn: '스트림 이름(스트림키)은 비밀번호와 같아요. 아무에게도 보내지 마세요.', test: true, fix: ['외부장치 방송 설정이 안 보이면 팀 SOOP 계정으로 로그인했는지 확인해요.', '스트림 이름이 점으로만 보이면 옆의 눈 모양 아이콘을 눌러요.', '스트림 이름을 새로 만들었다면 카메라파이에도 다시 넣어요.']},
-    {ph: 0, dev: [D2], t: '점수판은 어떻게 할지 정하세요', d: '<p>카메라파이에서 점수판을 얹는 웹 오버레이는 유료예요. 무료로 하려면 해설 모드에서는 점수판 없이 방송해요.</p><p>점수판이 꼭 필요하면 기본 1번 방식(프리즘)이나 2번 방식(SOOP 앱 점수판)으로 해요.</p>', test: true, fix: ['점수판 없이 방송해도 조작 화면 기록은 그대로 남아요.']},
-    {ph: 0, dev: [D1, D2], t: '30분 리허설을 하세요', d: '<p>집에서 중계폰 영상을 조작폰으로 30분 이상 받아 보고, 받은 소리와 조작폰 마이크가 같이 나가는지 SOOP 다시보기로 들어 봐요.</p>', test: true, fix: ['영상 받기가 끊기면 다시 잇는 방법(QR 다시 찍기)을 연습해 둬요.']},
-    {ph: 1, dev: [D1], t: '삼각대를 세우세요', d: '<p>백네트 뒤 높은 곳이나 관중석 위쪽에 세우고 홈플레이트와 내야가 한 화면에 들어오게 가로로 고정해요.</p>', fix: ['그물에서 30cm 이상 떨어뜨려요.']},
-    {ph: 1, dev: [D2, D1], t: '조작폰 핫스팟을 켜고 중계폰을 연결하세요', d: '<p>조작폰 핫스팟을 켜고 중계폰을 그 핫스팟에 연결해요.</p>', fix: ['두 폰이 같은 핫스팟에 있어야 영상이 넘어가요.']},
-    {ph: 1, dev: [D2, D1], t: '두 폰의 영상을 이으세요', d: '<p>조작폰 카메라파이의 "영상 받기" QR을 띄우고, 중계폰 카메라파이의 CUSTOM RTMP로 그 QR을 찍어요.</p>', test: true, fix: ['QR이 안 찍히면 화면 밝기를 올려요.', '영상이 안 넘어오면 두 폰이 같은 핫스팟에 있는지 확인해요.']},
-    {ph: 1, dev: [D2], t: '조작폰 마이크로 해설을 켜세요', d: '<p>조작폰 카메라파이의 오디오 믹서에서 마이크를 켜요. 받은 야구장 소리와 해설이 함께 나가는지 확인해요.</p>', test: true, fix: ['해설만 나오고 야구장 소리가 안 나오면 오디오 믹서에서 받은 소리 크기를 올려요.']},
-    {ph: 1, dev: [D2], t: '테스트하고 방송을 시작하세요', d: '<p>조작폰에서 1분간 화면과 소리, 점수판을 확인하고 방송을 시작해요.</p>', act: 'msg', fix: ['방송 시작이 안 되면 조작폰 카메라파이에서 카메라를 골랐는지, SOOP 로그인이나 스트림 이름이 들어가 있는지 확인해요.']},
-    {ph: 1, dev: [D2], t: '경기 중에는 카메라파이를 전체 화면으로 두세요', d: '<p>점수 조작 화면은 갤럭시 팝업 화면으로 작게 띄워 눌러요. 통화가 마이크를 가져가 방송 소리가 끊길 수 있어서 전화는 되도록 받지 않아요.</p>', act: 'control', fix: ['실수로 누르면 되돌리기를 눌러요.']},
-    {ph: 1, dev: [D2], t: '방송을 끝내세요', d: '<p>조작 화면에서 경기 종료를 누르고, 조작폰 카메라파이에서 방송 종료를 누른 뒤 핫스팟을 꺼요.</p>', act: 'after', fix: []}
+    {ph: 0, dev: [D1, D2], t: '준비물을 확인하세요', d: '<p>해설 모드는 1번 방식 그대로 중계폰 프리즘으로 방송하고, 조작폰 마이크로 해설을 얹어요. 조작폰 소리가 방송에 들어가는지는 아직 시험 중이에요.</p><ul><li>중계폰 (노트10·20 공기계)</li><li>조작폰 (내 폰)</li><li>삼각대와 폰 거치대</li><li>보조배터리와 긴 충전 케이블</li><li>넉넉한 데이터 요금제 (2시간 경기에 약 2.5GB)</li><li>해설하는 사람은 조작폰만 있으면 돼요. 안 되면 쓸 블루투스 이어폰</li></ul>', fix: ['공기계가 아직 없다면 집에 있는 안드로이드 폰 두 대로 먼저 시험해 봐요.', '처음이라 부담되면 2번 조작폰 하나로 중계부터 해 봐요.']},
+    {ph: 0, dev: [D1], t: '중계폰에 프리즘 라이브 스튜디오를 설치하세요', d: '<p>플레이스토어에서 "PRISM Live Studio"(네이버 프리즘)를 찾아 <b>중계폰에만</b> 설치하고 로그인해요. 무료로 써요.</p><p>조작폰에는 설치할 게 없어요.</p>', fix: ['한글로 안 나오면 영어로 PRISM Live Studio를 검색해요.', '처음 열 때 카메라와 마이크 권한을 허용해요.']},
+    {ph: 0, dev: [D1], t: '중계폰에 SOOP 방송 주소를 넣으세요', d: '<p><b>중계폰</b> 프리즘에서 라이브 방송 준비 화면으로 가요. 방송 모드는 버추얼(VTuber)이 아니라 <b>카메라</b>를 골라요. 방송할 채널을 고르는 곳에서 <b>사용자 지정 RTMP</b>(Custom RTMP)를 골라요.</p><p>SOOP의 <b>외부장치 방송 설정</b> > RTMP 설정에서 <b>RTMP 서버 URL</b>을 서버 주소 칸에, <b>스트림 이름</b>을 스트림 키 칸에 붙여넣어요. SOOP에서는 스트림키를 "스트림 이름"이라고 불러요. 점으로 가려져 있으면 옆의 눈 모양 아이콘을 눌러요.</p>', warn: '스트림 이름(스트림키)은 비밀번호와 같아요. 아무에게도 보내지 마세요. 이 앱에도 저장하지 않아요.', test: true, fix: ['메뉴 이름이 조금 다르면 채널 추가나 RTMP라고 쓰인 곳을 찾아요.', '외부장치 방송 설정이 안 보이면 팀 SOOP 계정으로 로그인했는지 확인해요.', '스트림 이름이 점으로만 보이면 옆의 눈 모양 아이콘을 눌러요.', '무료판은 프리즘 워터마크가 50초마다 10초씩 나오고, 방송 끝에 프리즘 마무리 화면이 붙어요.']},
+    {ph: 0, dev: [D2, D1], t: '조작폰 점수판 주소를 중계폰 프리즘에 넣으세요', d: '<p><b>조작폰</b>에서 아래 <b>점수판 QR 보기</b>를 눌러요. <b>중계폰</b> 카메라로 그 QR을 비추면 점수판 주소가 열려요. QR이 안 되면 같은 창의 <b>주소 보내기</b>로 카톡이나 퀵 쉐어로 보내요.</p><p>중계폰에서 열린 주소를 복사하고, 프리즘 방송 준비 화면을 왼쪽으로 밀어 <b>마이 스튜디오</b>에서 <b>위젯</b>, <b>웹</b>을 차례로 골라 붙여넣어요. 점수판을 화면 위쪽으로 끌어 크기를 맞추고, 프리즘 워터마크 자리와 겹치지 않게 둬요.</p><p>점수판 주소는 팀 코드로 정해져서 매 경기 같아요. 한 번 넣어 두면 다음 경기부터는 이 단계를 건너뛰어요.</p>', act: 'qrBoard', test: true, fix: ['점수판에 나오는 코드 네 자리와 조작 화면 위쪽 연결됨 옆 네 자리가 같아야 해요. 다르면 조작폰에서 주소를 다시 보내 위젯을 바꿔요.', '점수가 안 바뀌면 중계폰 크롬에서 받은 주소를 열어 봐요. 크롬에서는 바뀌는데 프리즘에서만 안 바뀌면 캡처해 알려 주세요.', '점수판 뒤가 까맣거나 하얗게 나오면 화면을 캡처해 두고 알려 주세요.']},
+    {ph: 0, dev: [D2, D1], t: '해설 소리가 방송에 들어가는지 먼저 시험하세요', d: '<p>중계폰 프리즘에 점수판 위젯을 넣은 채로 비공개 테스트 방송을 켜요. 조작폰 점수 조작 화면 아래쪽의 <b>점수판 시험음</b>을 눌러 "삐" 소리가 SOOP 방송에서 들리는지 들어 봐요.</p><p>들리면 <b>해설 마이크 켜기</b>를 누르고 마이크 권한을 허용한 뒤 조작폰에 대고 말해 봐요. 상태가 "점수판으로 해설 나가는 중"이 되고, 몇 초 뒤 방송에 목소리가 들리면 통과예요.</p>', act: 'control', test: true, fix: ['시험음이 방송에서 안 들리면 프리즘 웹 위젯이 점수판 소리를 방송에 넣지 않는 거예요. 이때는 블루투스 이어폰을 중계폰에 연결해 해설해요.', '중계폰 점수판 왼쪽 아래에 "해설 소리 켜기" 단추가 보이면 중계폰에서 한 번 눌러요.', '해설이 중계폰 스피커로도 크게 나와 울리면 중계폰 소리 크기를 낮춰 봐요.', '상태가 "점수판 찾는 중"에서 안 바뀌면 두 폰이 같은 핫스팟에 있는지, 점수판 코드 네 자리가 같은지 봐요.']},
+    {ph: 0, dev: [D1, D2], t: '중계폰을 설정하고 30분 리허설하세요', d: '<p>중계폰에서 프리즘의 배터리 사용을 "제한 없음"으로 바꾸고, 절전 모드를 끄고, 화면 꺼짐 시간을 가장 길게 해요.</p><p>그다음 30분짜리 비공개 테스트 방송을 하면서 조작폰으로 점수를 누르면서 해설 마이크로 계속 말해 봐요. SOOP 다시보기에서 영상, 야구장 소리, 해설, 점수판이 끝까지 이어지고 누른 점수가 바로 바뀌면 통과예요.</p>', test: true, fix: ['조작폰으로 전화를 받을 때 방송이 끊기면 중계폰에 데이터 함께쓰기 유심을 넣는 방법이 있어요.', '중간에 방송이 멈추면 중계폰 화면이 꺼지지 않았는지, 프리즘이 앞에 떠 있는지 확인해요.']},
+    {ph: 1, dev: [D1], t: '삼각대를 세우세요', d: '<p>백네트 뒤 높은 곳이나 1루·3루 쪽 관중석 위쪽에 삼각대를 세워요. 홈플레이트와 내야가 한 화면에 들어오게 가로로 고정해요.</p><p>그물이 렌즈에 닿지 않게 30cm 이상 떨어뜨려요.</p>', fix: ['그물에 초점이 맞으면 렌즈를 그물에 바짝 붙이거나 더 멀리 떨어뜨려 봐요.', '햇빛이 렌즈에 바로 들어오지 않는 쪽을 골라요.']},
+    {ph: 1, dev: [D2, D1], t: '조작폰의 핫스팟을 켜고 중계폰을 연결하세요', d: '<p>조작폰 핫스팟을 켜고, 중계폰 와이파이에서 조작폰 핫스팟을 골라요.</p><p>중계폰에 데이터 함께쓰기 유심을 넣으면 핫스팟 없이 중계폰 혼자 인터넷을 써요. 요금제마다 달라서 통신사에 확인해야 해요.</p>', test: true, fix: ['중계폰이 핫스팟을 못 찾으면 조작폰 핫스팟 이름과 비밀번호를 다시 확인해요.', '야구장 전파가 약하면 조작폰을 관중석 위쪽으로 옮겨 봐요.']},
+    {ph: 1, dev: [D2], t: '해설 마이크를 켜세요', d: '<p>방송 시작 직전에 조작폰 점수 조작 화면에서 <b>해설 마이크 켜기</b>를 누르고, 상태가 "점수판으로 해설 나가는 중"이 되는지 봐요. 점수판에 "● 해설 중"을 띄우려면 <b>해설 중 표시</b>도 눌러요.</p><p>해설하는 동안 조작 화면을 열어 두고 화면을 끄지 않아요. 전화가 오면 해설이 끊겨요.</p><p>조작폰 마이크가 안 되는 날은 블루투스 이어폰을 <b>중계폰</b>에 연결해 해설해요. 이때는 삼각대 10m 안에 앉아야 해요.</p>', act: 'control', test: true, fix: ['목소리가 끊기면 조작폰을 중계폰 쪽으로 가까이 가져가 봐요.', '해설 마이크 켜기를 눌러도 반응이 없으면 크롬으로 열었는지 확인해요.', '블루투스로 바꾸면 야구장 소리가 작아질 수 있어요. 리허설 때 다시보기로 들어 봐요.']},
+    {ph: 1, dev: [D2], t: '조작폰에서 오늘 경기를 만드세요', d: '<p>이 앱에서 상대팀, 장소, 선공·후공을 고르면 중계폰 화면의 점수판에 바로 떠요.</p>', act: 'newgame', fix: ['중계폰 점수판이 안 바뀌면 두 폰이 모두 인터넷에 연결돼 있는지 확인해요.', '조작 화면 오른쪽 위 연결 표시가 "연결됨"인지 봐요.']},
+    {ph: 1, dev: [D1], t: '테스트하고 방송을 시작하세요', d: '<p>중계폰에서 1분간 화면과 소리, 점수판을 확인하고, 방송 제목을 넣고 시작을 눌러요. 시작한 뒤에는 중계폰을 만지지 않아요.</p><p>팀 단톡방에 보낼 시청 안내 문구는 아래 버튼으로 복사해서 직접 보내요.</p>', act: 'msg', fix: ['방송 시작이 안 되면 중계폰이 핫스팟에 붙어 있는지 확인해요.', '프리즘의 사용자 지정 RTMP에 RTMP 서버 URL과 스트림 이름이 들어가 있는지 확인해요.', '중계폰 화면이 꺼지지 않게 켜 두었는지 확인해요.']},
+    {ph: 1, dev: [D2], t: '경기 중에는 조작 화면에서 점수를 누르고 해설하세요', d: '<p>조작폰 크롬에서 점수 조작 화면을 열어 둔 채로 점수를 누르고 해설해요. 다른 앱으로 넘어가면 해설이 끊길 수 있어요(시험 필요).</p><p>점수는 조작폰 화면이 아니라 <b>실제 경기를 보고</b> 눌러요. 방송은 몇 초 늦게 보여요.</p>', act: 'control', fix: ['점수를 잘못 눌렀으면 맨 아래 가운데 되돌리기를 눌러요.', '해설이 끊겼으면 해설 마이크를 껐다가 다시 켜요.']},
+    {ph: 1, dev: [D1, D2], t: '방송을 끝내세요', d: '<p>조작 화면 메뉴에서 경기 종료를 눌러 최종 점수를 남기고, 중계폰 프리즘에서 방송 종료를 누른 뒤 조작폰 핫스팟을 꺼요.</p>', act: 'after', fix: ['방송 종료를 깜빡하면 데이터가 계속 나가요. 중계폰 화면에서 꼭 확인해요.']}
   ]},
   m2: {name: '2번 조작폰 하나로 중계', steps: [
     {ph: 0, dev: [D2], t: '준비물을 확인하세요', d: '<ul><li>조작폰</li><li>삼각대와 폰 거치대</li><li>보조배터리</li><li>넉넉한 데이터 요금제</li></ul>', fix: []},
@@ -707,7 +798,7 @@ $('#modeList').addEventListener('click', e => {
   const b = e.target.closest('[data-mode]'); if (!b) return;
   const m = b.dataset.mode;
   if (m === 'm1') {
-    sheet(`<h3>조작폰으로 해설할까요?</h3><p class="mute">"아니요"가 기본이에요. 조작폰은 점수만 누르고, 경기 중에 전화와 다른 앱을 마음대로 써도 돼요. 해설은 중계폰에 블루투스 마이크를 연결해서 해요.</p><div class="row" style="margin-top:14px"><button class="primary" data-pick="m1">아니요, 기본으로</button><button data-pick="m1c">네, 해설 모드</button></div>`);
+    sheet(`<h3>조작폰으로 해설할까요?</h3><p class="mute">"아니요"가 기본이에요. 조작폰은 점수만 누르고, 경기 중에 전화와 다른 앱을 마음대로 써도 돼요.</p><p class="mute">해설 모드도 중계폰 프리즘으로 방송하고, 조작폰 마이크로 해설을 얹어요(시험 중). 해설하는 동안에는 조작 화면을 열어 둬야 해요.</p><div class="row" style="margin-top:14px"><button class="primary" data-pick="m1">아니요, 기본으로</button><button data-pick="m1c">네, 해설 모드</button></div>`);
   } else startGuide(m);
 });
 $('#sheetBody').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) { closeSheet(); startGuide(b.dataset.pick); } });
@@ -912,10 +1003,17 @@ function renderControl() {
       <button data-a="hide" class="${g.hidden ? 'on' : ''}">${g.hidden ? '점수판 보이기' : '점수판 숨기기'}</button>
       <button data-a="talk" class="${g.talk ? 'on' : ''}">해설 중 표시</button>
     </div>
+    ${isPractice() || isClaude() ? '' : `<div class="card" style="margin-top:12px"><b>조작폰 마이크로 해설</b> <span class="small mute">(시험 중)</span>
+      <p class="small mute" style="margin:6px 0 8px">켜는 동안 이 화면을 열어 두고 화면이 꺼지지 않게 해요. 전화가 오면 해설이 끊겨요.</p>
+      <div class="row"><button id="micBtn">해설 마이크 켜기</button><button id="beepBtn">점수판 시험음</button></div>
+      <p class="small" style="margin:8px 0 0">상태: <b id="micState">꺼짐</b></p></div>`}
     <div class="card line" style="margin-top:12px"><table><tr><th>팀</th>${lineHead.map(i => `<th>${i}</th>`).join('')}<th>R</th></tr>
       ${['away', 'home'].map(k => `<tr><td>${esc(g[k].short)}</td>${lineHead.map(i => `<td>${g.line[k][i - 1] ?? ''}</td>`).join('')}<td><b>${num(g.r[k])}</b></td></tr>`).join('')}</table></div>
     <p class="small mute">4볼이면 타자가 1루로 가고, 3스트라이크면 아웃, 3아웃이면 공수 교대가 자동으로 돼요. 안타 뒤에는 주자를 눌러 맞추고 "다음 타자"를 눌러요.</p>`;
   const nb = $('#nextBtn'); if (nb) nb.onclick = () => act('next');
+  const mb = $('#micBtn'); if (mb) mb.onclick = () => { if (Mic.on) micStop(); else micStart(); };
+  const bpb = $('#beepBtn'); if (bpb) bpb.onclick = () => { rtcSend('toBoard', {k: 'beep'}); toast('점수판에 시험음을 보냈어요'); };
+  micUi();
   const pr = $('#pReset'); if (pr) pr.onclick = () => { practice = practiceGame(); phist = []; LS.set('yb.practice', practice); renderControl(); };
   if (g.final) $$('#ctlBody [data-a], #nextBtn').forEach(b => b.disabled = true);
   checkNotice();
