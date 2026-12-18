@@ -206,8 +206,9 @@ body.boardmode #v-board .hint{display:none}
       <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
         <b>점수판 화면</b><span class="chip" id="syncChipHome" style="background:var(--line);color:var(--ink)"><i></i><span>확인 중</span></span>
       </div>
-      <p class="small mute" style="margin:6px 0 10px">중계폰 방송 화면 위에 얹는 투명 배경 점수판이에요.</p>
-      <div class="row"><button data-go="board">점수판 화면 열기</button><button id="copyBoardHome">점수판 주소 복사</button></div>
+      <p class="small mute" style="margin:6px 0 10px">중계폰 방송 화면 위에 얹는 투명 배경 점수판이에요. 주소는 팀 코드로 정해져서 매 경기 같아요.</p>
+      <div class="row"><button data-go="board">점수판 화면 열기</button><button id="qrBoardHome">점수판 QR 보기</button></div>
+      <button id="copyBoardHome" style="width:100%;margin-top:8px">점수판 주소 복사</button>
     </div>
     <div class="card" style="margin-top:12px" id="recCard"></div>
     <p class="small mute" style="margin-top:16px">첫 버전이에요. "시험 필요" 표시는 집에서 폰 두 대로 확인해야 하는 부분이에요.</p>
@@ -252,6 +253,13 @@ body.boardmode #v-board .hint{display:none}
     <label for="tSoopName">SOOP 채널 이름</label><input id="tSoopName" autocomplete="off">
     <label for="tSoopUrl">SOOP 시청 주소</label><input id="tSoopUrl" type="url" autocomplete="off" placeholder="https://">
     <div class="warnbox">SOOP 스트림키(SOOP에서는 "스트림 이름")는 여기에 넣지 마세요. 비밀번호와 같아서 중계폰 방송 앱(프리즘)에만 넣어요.</div>
+    <div class="card" style="margin-top:12px" id="codeCard">
+      <b>팀 코드 (점수판 연결)</b>
+      <p class="small mute" style="margin:6px 0 10px">점수판 주소는 이 코드로 정해져요. 코드가 같으면 주소도 매 경기 같아서 프리즘 웹 위젯은 처음 한 번만 넣으면 돼요. 코드는 어디 적어 두세요.</p>
+      <label for="tCode">팀 코드</label><input id="tCode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" inputmode="text">
+      <p class="small mute" style="margin:6px 0 10px">중계폰이나 다른 폰에서 이 앱을 열었다면 여기에 조작폰과 같은 코드를 넣고 저장해요. 영어 소문자와 숫자로 8~16자예요. 짧거나 쉬운 코드는 다른 사람이 점수를 바꿀 수 있어요.</p>
+      <div class="row"><button id="codeSave">코드 저장</button><button id="qrBoardTeam">점수판 QR 보기</button></div>
+    </div>
     <div class="card" style="margin-top:12px">
       <b>다른 학부모와 같이 쓰기</b>
       <p class="small mute" id="shareNote" style="margin:6px 0 10px"></p>
@@ -505,6 +513,20 @@ function sendBoard() {
   else copyText(u, '점수판 주소');
 }
 $('#copyBoardHome').addEventListener('click', copyBoard);
+function loadQrLib() {
+  if (window.qrcode) return Promise.resolve(true);
+  return new Promise(res => { const sc = document.createElement('script'); sc.src = 'qrcode.js'; sc.onload = () => res(!!window.qrcode); sc.onerror = () => res(false); document.head.appendChild(sc); });
+}
+async function showBoardQR() {
+  const u = boardUrl();
+  if (!u) { toast('점수판 주소가 아직 없어요'); return; }
+  const ok = !isClaude() && await loadQrLib();
+  let qrHtml = '<p class="small mute">QR을 그리지 못했어요. 아래 보내기나 복사를 써 주세요.</p>';
+  if (ok) { try { const q = qrcode(0, 'M'); q.addData(u); q.make(); qrHtml = '<div style="background:#fff;border-radius:12px;padding:10px;max-width:280px;margin:0 auto">' + q.createSvgTag({cellSize: 6, margin: 2, alt: '점수판 주소 QR'}).replace('<svg ', '<svg style="width:100%;height:auto;display:block" ') + '</div>'; } catch (e) {} }
+  sheet(`<h3>점수판 주소 QR</h3>${qrHtml}<p class="small" style="margin:10px 0 4px">중계폰 카메라(또는 삼성 인터넷의 QR 스캔)로 비추면 점수판 주소가 열려요. 열린 주소를 복사해 프리즘 웹 위젯에 넣어요.</p><p class="small mute" style="margin:0 0 10px">팀 코드 끝자리: <b>${esc(keyTail())}</b>. 한 번 넣어 두면 다음 경기부터는 다시 안 해도 돼요.</p><div class="row"><button class="primary" id="qrSend">주소 보내기</button><button id="qrCopy">주소 복사</button></div><button data-close style="width:100%;margin-top:8px">닫기</button>`);
+  $('#qrSend').onclick = sendBoard; $('#qrCopy').onclick = copyBoard;
+}
+$('#qrBoardHome').addEventListener('click', showBoardQR);
 
 /* ---------- routing ---------- */
 let route = 'home';
@@ -581,7 +603,7 @@ const GUIDES = {
     {ph: 0, dev: [D1, D2], t: '준비물을 확인하세요', d: '<ul><li>중계폰 (노트10·20 공기계)</li><li>조작폰 (내 폰)</li><li>삼각대와 폰 거치대</li><li>보조배터리와 긴 충전 케이블</li><li>넉넉한 데이터 요금제 (2시간 경기에 약 2.5GB)</li><li>해설을 하려면 블루투스 이어폰 마이크</li></ul>', fix: ['공기계가 아직 없다면 집에 있는 안드로이드 폰 두 대로 먼저 시험해 봐요.', '처음이라 부담되면 2번 조작폰 하나로 중계부터 해 봐요.']},
     {ph: 0, dev: [D1], t: '중계폰에 프리즘 라이브 스튜디오를 설치하세요', d: '<p>플레이스토어에서 "PRISM Live Studio"(네이버 프리즘)를 찾아 <b>중계폰에만</b> 설치하고 로그인해요. 무료로 써요.</p><p>조작폰에는 설치할 게 없어요.</p>', fix: ['한글로 안 나오면 영어로 PRISM Live Studio를 검색해요.', '처음 열 때 카메라와 마이크 권한을 허용해요.']},
     {ph: 0, dev: [D1], t: '중계폰에 SOOP 방송 주소를 넣으세요', d: '<p><b>중계폰</b> 프리즘에서 라이브 방송 준비 화면으로 가요. 방송 모드는 버추얼(VTuber)이 아니라 <b>카메라</b>를 골라요. 방송할 채널을 고르는 곳에서 <b>사용자 지정 RTMP</b>(Custom RTMP)를 골라요.</p><p>SOOP의 <b>외부장치 방송 설정</b> > RTMP 설정에서 <b>RTMP 서버 URL</b>을 서버 주소 칸에, <b>스트림 이름</b>을 스트림 키 칸에 붙여넣어요. SOOP에서는 스트림키를 "스트림 이름"이라고 불러요. 점으로 가려져 있으면 옆의 눈 모양 아이콘을 눌러요.</p>', warn: '스트림 이름(스트림키)은 비밀번호와 같아요. 아무에게도 보내지 마세요. 이 앱에도 저장하지 않아요.', test: true, fix: ['메뉴 이름이 조금 다르면 채널 추가나 RTMP라고 쓰인 곳을 찾아요.', '외부장치 방송 설정이 안 보이면 팀 SOOP 계정으로 로그인했는지 확인해요.', '스트림 이름이 점으로만 보이면 옆의 눈 모양 아이콘을 눌러요.', '무료판은 프리즘 워터마크가 50초마다 10초씩 나오고, 방송 끝에 프리즘 마무리 화면이 붙어요.']},
-    {ph: 0, dev: [D2, D1], t: '조작폰에서 점수판 주소를 보내 프리즘에 넣으세요', d: '<p><b>조작폰</b>에서 아래 <b>점수판 주소 보내기</b>를 눌러 중계폰으로 보내요. 갤럭시끼리는 퀵 쉐어로, 아니면 카톡 나와의 채팅이나 문자로 보내요.</p><p>중계폰에서 받은 주소를 길게 눌러 복사하고, 프리즘 방송 준비 화면을 왼쪽으로 밀어 <b>마이 스튜디오</b>에서 <b>위젯</b>, <b>웹</b>을 차례로 골라 붙여넣어요. 점수판을 화면 위쪽으로 끌어 크기를 맞추고, 프리즘 워터마크 자리와 겹치지 않게 둬요.</p><p>점수판 주소는 꼭 <b>조작폰</b>에서 보내요. 폰마다 팀 코드가 달라서 중계폰에서 복사한 주소로는 점수가 이어지지 않아요.</p>', act: 'sendBoard', test: true, fix: ['점수판에 나오는 코드 네 자리와 조작 화면 위쪽 연결됨 옆 네 자리가 같아야 해요. 다르면 조작폰에서 주소를 다시 보내 위젯을 바꿔요.', '점수가 안 바뀌면 중계폰 크롬에서 받은 주소를 열어 봐요. 크롬에서는 바뀌는데 프리즘에서만 안 바뀌면 캡처해 알려 주세요.', '점수판 뒤가 까맣거나 하얗게 나오면 화면을 캡처해 두고 알려 주세요.']},
+    {ph: 0, dev: [D2, D1], t: '조작폰 점수판 주소를 중계폰 프리즘에 넣으세요', d: '<p><b>조작폰</b>에서 아래 <b>점수판 QR 보기</b>를 눌러요. <b>중계폰</b> 카메라로 그 QR을 비추면 점수판 주소가 열려요. QR이 안 되면 같은 창의 <b>주소 보내기</b>로 카톡이나 퀵 쉐어로 보내요.</p><p>중계폰에서 열린 주소를 복사하고, 프리즘 방송 준비 화면을 왼쪽으로 밀어 <b>마이 스튜디오</b>에서 <b>위젯</b>, <b>웹</b>을 차례로 골라 붙여넣어요. 점수판을 화면 위쪽으로 끌어 크기를 맞추고, 프리즘 워터마크 자리와 겹치지 않게 둬요.</p><p>점수판 주소는 팀 코드로 정해져서 매 경기 같아요. 한 번 넣어 두면 다음 경기부터는 이 단계를 건너뛰어요.</p>', act: 'qrBoard', test: true, fix: ['점수판에 나오는 코드 네 자리와 조작 화면 위쪽 연결됨 옆 네 자리가 같아야 해요. 다르면 조작폰에서 주소를 다시 보내 위젯을 바꿔요.', '점수가 안 바뀌면 중계폰 크롬에서 받은 주소를 열어 봐요. 크롬에서는 바뀌는데 프리즘에서만 안 바뀌면 캡처해 알려 주세요.', '점수판 뒤가 까맣거나 하얗게 나오면 화면을 캡처해 두고 알려 주세요.']},
     {ph: 0, dev: [D1, D2], t: '중계폰을 설정하고 30분 리허설하세요', d: '<p>중계폰에서 프리즘의 배터리 사용을 "제한 없음"으로 바꾸고, 절전 모드를 끄고, 화면 꺼짐 시간을 가장 길게 해요.</p><p>그다음 30분짜리 비공개 테스트 방송을 하면서 조작폰으로 점수를 누르고, 그 사이 조작폰으로 전화도 받고 다른 앱도 써 봐요. SOOP 다시보기에서 영상, 소리, 점수판이 끝까지 이어지고 누른 점수가 바로 바뀌면 통과예요.</p>', test: true, fix: ['조작폰으로 전화를 받을 때 방송이 끊기면 중계폰에 데이터 함께쓰기 유심을 넣는 방법이 있어요.', '중간에 방송이 멈추면 중계폰 화면이 꺼지지 않았는지, 프리즘이 앞에 떠 있는지 확인해요.']},
     {ph: 1, dev: [D1], t: '삼각대를 세우세요', d: '<p>백네트 뒤 높은 곳이나 1루·3루 쪽 관중석 위쪽에 삼각대를 세워요. 홈플레이트와 내야가 한 화면에 들어오게 가로로 고정해요.</p><p>그물이 렌즈에 닿지 않게 30cm 이상 떨어뜨려요.</p>', fix: ['그물에 초점이 맞으면 렌즈를 그물에 바짝 붙이거나 더 멀리 떨어뜨려 봐요.', '햇빛이 렌즈에 바로 들어오지 않는 쪽을 골라요.']},
     {ph: 1, dev: [D2, D1], t: '조작폰의 핫스팟을 켜고 중계폰을 연결하세요', d: '<p>조작폰 핫스팟을 켜고, 중계폰 와이파이에서 조작폰 핫스팟을 골라요.</p><p>중계폰에 데이터 함께쓰기 유심을 넣으면 핫스팟 없이 중계폰 혼자 인터넷을 써요. 요금제마다 달라서 통신사에 확인해야 해요.</p>', test: true, fix: ['중계폰이 핫스팟을 못 찾으면 조작폰 핫스팟 이름과 비밀번호를 다시 확인해요.', '야구장 전파가 약하면 조작폰을 관중석 위쪽으로 옮겨 봐요.']},
@@ -651,7 +673,7 @@ function renderGuide() {
   $('#gTitle').textContent = G.name;
   const devs = gs.m === 'm2' ? [D2] : gs.m === 'm3' ? [D1, D3, D2] : [D1, D2];
   const homeN = G.steps.filter(x => x.ph === 0).length;
-  const actBtn = {copyBoard: '점수판 주소 복사', sendBoard: '점수판 주소 보내기', newgame: '오늘 경기 만들기', msg: '단톡방 안내 문구 복사', control: '점수 조작 화면 열기', after: '끝난 뒤 점검표 보기', lineup: '점수판에 넣을 팀 정보 보기'}[s.act];
+  const actBtn = {copyBoard: '점수판 주소 복사', sendBoard: '점수판 주소 보내기', qrBoard: '점수판 QR 보기', newgame: '오늘 경기 만들기', msg: '단톡방 안내 문구 복사', control: '점수 조작 화면 열기', after: '끝난 뒤 점검표 보기', lineup: '점수판에 넣을 팀 정보 보기'}[s.act];
   $('#gBody').innerHTML = `
     <div class="small mute" style="margin-top:4px">${s.ph === 0 ? `집에서 한 번만 (1~${homeN}단계)` : `경기 날 (${homeN + 1}~${N}단계)`}</div>
     <div style="display:flex;justify-content:space-between;align-items:baseline"><b>${gs.i + 1} / ${N}</b>${s.test ? '<span class="tag">시험 필요</span>' : ''}</div>
@@ -676,6 +698,7 @@ function renderGuide() {
 function doAct(a) {
   if (a === 'copyBoard') copyBoard();
   if (a === 'sendBoard') sendBoard();
+  if (a === 'qrBoard') showBoardQR();
   else if (a === 'newgame') go('newgame');
   else if (a === 'control') go('control');
   else if (a === 'after') go('after');
@@ -716,6 +739,7 @@ function fillTeam() {
   $('#tName').value = team.name; $('#tShort').value = team.short; $('#tColor').value = team.color; $('#tInn').value = String(team.innings);
   $('#tOpps').value = team.opps.join(', '); $('#tSoopName').value = team.soopName; $('#tSoopUrl').value = team.soopUrl;
   renderPlayers();
+  $('#tCode').value = KEY; $('#codeCard').style.display = isClaude() ? 'none' : '';
   $('#shareNote').textContent = isClaude()
     ? '지금은 Claude 안에서 열려 있어서, 이 링크를 연 사람이 Claude에 로그인해 있고 이 페이지를 공유받았을 때만 같은 팀 정보와 점수를 봐요.'
     : '이 링크를 받은 학부모는 회원가입 없이 같은 팀 정보로 바로 중계해요. 팀 정보를 고친 뒤에는 링크를 다시 보내 주세요.';
@@ -754,6 +778,15 @@ $('#plBulk').onclick = () => {
     saveTeam(); renderPlayers(); closeSheet();
   };
 };
+$('#codeSave').onclick = () => {
+  const v = $('#tCode').value.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!/^[a-z0-9]{8,16}$/.test(v)) { toast('영어 소문자와 숫자로 8~16자를 넣어 주세요'); return; }
+  if (v === KEY) { toast('지금 쓰는 코드와 같아요'); return; }
+  if (!confirm('팀 코드를 바꾸면 점수판 주소도 바뀌어요. 프리즘 웹 위젯에 새 주소를 다시 넣어야 해요. 바꿀까요?')) return;
+  team.code = v; saveTeam();
+  if (location.search) location.href = baseUrl() + '#team'; else location.reload();
+};
+$('#qrBoardTeam').onclick = showBoardQR;
 $('#copyTeamLink').onclick = () => { const u = teamLink(); if (!u) { toast('링크가 아직 없어요'); return; } copyText(u, '팀 링크'); };
 
 /* ---------- new game ---------- */
@@ -880,12 +913,12 @@ $('#helpBtn').onclick = () => sheet(`<h3>경기 중 도움말</h3>
 $('#menuBtn').onclick = () => {
   const g = cur();
   sheet(`<h3>메뉴</h3><div style="display:grid;gap:10px">
-    ${isPractice() ? '<button id="mEndP">연습 끝내기</button>' : `<button id="mEnd" class="primary" ${!g || g.final ? 'disabled' : ''}>경기 종료</button><button id="mMsg">단톡방 안내 문구 복사</button><button id="mBoard">점수판 주소 복사</button><button id="mNew">새 경기 만들기</button>`}
+    ${isPractice() ? '<button id="mEndP">연습 끝내기</button>' : `<button id="mEnd" class="primary" ${!g || g.final ? 'disabled' : ''}>경기 종료</button><button id="mMsg">단톡방 안내 문구 복사</button><button id="mBoard">점수판 QR 보기</button><button id="mNew">새 경기 만들기</button>`}
     <button data-go="home">홈으로</button><button data-close>닫기</button></div>`);
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   on('#mEndP', () => { closeSheet(); go('home'); });
   on('#mMsg', () => copyText(watchMsg(), '안내 문구'));
-  on('#mBoard', copyBoard);
+  on('#mBoard', showBoardQR);
   on('#mNew', () => { closeSheet(); go('newgame'); });
   on('#mEnd', () => {
     sheet(`<h3>경기를 끝낼까요?</h3><p class="mute">점수판에 "경기 종료"와 최종 점수가 나오고, 경기 기록이 남아요. 방송 종료는 중계폰에서 따로 눌러요.</p><div class="row" style="margin-top:12px"><button class="primary" id="mEndOk">경기 종료</button><button data-close>취소</button></div>`);
