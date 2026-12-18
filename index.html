@@ -390,7 +390,8 @@ body.coverpage #boardStrip,body.coverpage #bdMeta{display:none!important}
 <section class="view" id="v-team">
   <div class="top"><div class="wrap"><button data-go="home" aria-label="홈으로">←</button><h2>팀 설정</h2></div></div>
   <div class="wrap" id="teamBody">
-    <p class="small mute">입력하면 바로 저장돼요.</p>
+    <div class="card" id="teamSync" style="margin-bottom:10px"></div>
+    <p class="small mute">입력하면 바로 저장돼요. 같은 팀 코드를 쓰는 기기에도 저절로 맞춰져요.</p>
     <label for="tName">팀 이름</label><input id="tName" autocomplete="off" placeholder="예: 한빛 리틀야구단">
     <div class="grid2">
       <div><label for="tShort">줄임 이름 (3~4글자)</label><input id="tShort" maxlength="5" autocomplete="off" placeholder="예: 한빛"></div>
@@ -542,18 +543,41 @@ function cleanTeam(t) {
     players: Array.isArray(t.players) ? t.players.slice(0, 60).map(cleanP) : [], rosterT: num(t.rosterT),
     lastLu: Array.isArray(t.lastLu) ? t.lastLu.slice(0, 15).map(x => ({k: String((x && x.k) || '').slice(0, 30), pos: POS.includes(x && x.pos) ? x.pos : ''})) : [], lastPit: String(t.lastPit || '').slice(0, 30), pcOn: !!t.pcOn,
     opps: Array.isArray(t.opps) ? t.opps.map(x => String(x).slice(0, 30)).slice(0, 20) : [],
-    soopName: String(t.soopName || '').slice(0, 60), soopUrl: String(t.soopUrl || '').slice(0, 200), code: /^[a-z0-9]{6,16}$/.test(t.code) ? t.code : b.code, sty: STYS[t.sty] ? t.sty : 'dia', logo: okLogo(t.logo), lib: Array.isArray(t.lib) ? t.lib.slice(0, 60).map(cleanLib).filter(Boolean) : [], t: num(t.t)};
+    soopName: String(t.soopName || '').slice(0, 60), soopUrl: String(t.soopUrl || '').slice(0, 200), code: /^[a-z0-9]{6,16}$/.test(t.code) ? t.code : b.code, sty: STYS[t.sty] ? t.sty : 'dia', logo: okLogo(t.logo), lib: Array.isArray(t.lib) ? t.lib.slice(0, 60).map(cleanLib).filter(Boolean) : [], t: num(t.t), ft: {}};
 }
+function cleanTeamFt(t) { const nt = cleanTeam(t); nt.ft = cleanFt(t && t.ft, nt); return nt; }
+// 팀 설정 칸마다 마지막으로 고친 시각. 빈 칸이나 기본값은 0이라서, 비어 있는 기기가 채워진 정보를 덮지 못해요
+const SF = ['name', 'short', 'color', 'innings', 'opps', 'soopName', 'soopUrl', 'sty', 'pcOn', 'players', 'logo', 'lib'];
+const SF_DEF = {color: '#13553a', innings: 9, sty: 'dia', pcOn: false};
+function blankF(f, v) {
+  if (f in SF_DEF) return v === SF_DEF[f];
+  if (f === 'players') return !Array.isArray(v) || !v.some(p => p && (p.no || p.name));
+  if (Array.isArray(v)) return !v.length;
+  return !v;
+}
+const teamBlank = t => SF.every(f => blankF(f, t[f]));
+function cleanFt(ft, t, base) {
+  const o = {};
+  for (const f of SF) {
+    if (ft && typeof ft === 'object' && f in ft) o[f] = Math.max(0, num(ft[f]));
+    else o[f] = blankF(f, t[f]) ? 0 : Math.max(1, num(f === 'players' ? (base ? base.rosterT : t.rosterT) || (base ? base.t : t.t) : (base ? base.t : t.t)));
+  }
+  return o;
+}
+const snapOf = t => { const o = {}; for (const f of SF) o[f] = JSON.stringify(t[f]); return o; };
+let teamSnap = {};
+function storeTeam() { LS.set('yb.team', team); teamSnap = snapOf(team); }
 const FIRST_RUN = !LS.get('yb.team', null); // 이 기기에서 처음 연 경우
-let team = cleanTeam(LS.get('yb.team', null));
+let team = cleanTeamFt(LS.get('yb.team', null));
 let adoptedMsg = '';
 // 팀 링크로 열었을 때 (앱을 따로 올린 경우)
-if (P.get('t')) { try { const bin = atob(P.get('t').replace(/-/g, '+').replace(/_/g, '/')); const t = cleanTeam(JSON.parse(decodeURIComponent(escape(bin)))); const old = team.code; if (t.t >= team.t) { if (!t.logo) t.logo = team.logo; if (!t.lib.length) t.lib = team.lib; team = t; } team.code = t.code; LS.set('yb.team', team); if (old !== team.code) adoptedMsg = team.code; } catch (e) {} }
+if (P.get('t')) { try { const bin = atob(P.get('t').replace(/-/g, '+').replace(/_/g, '/')); const t = cleanTeamFt(JSON.parse(decodeURIComponent(escape(bin)))); const old = team.code; team = mergeTeam(team, t, false).nt; team.code = t.code; LS.set('yb.team', team); if (old !== team.code) adoptedMsg = team.code; } catch (e) {} }
 // 점수가 오가는 팀 코드: 주소의 k가 있으면 그것, 없으면 이 폰의 팀 코드
 const KEY = /^[a-z0-9]{6,16}$/.test(P.get('k') || '') ? P.get('k') : team.code;
 if (KEY !== team.code && (P.get('use') === '1' || (!team.name && !team.players.length))) { team.code = KEY; LS.set('yb.team', team); LS.set('yb.adopt', KEY); if (P.get('use') === '1') adoptedMsg = KEY; }
 // 팀 코드를 이 폰에 꼭 저장해요 (전에는 팀 설정을 고치기 전까지 저장되지 않아 새로고침마다 바뀌었어요)
-{ const st = LS.get('yb.team', null); if (!st || st.code !== team.code) LS.set('yb.team', team); }
+{ const st = LS.get('yb.team', null); if (!st || st.code !== team.code || !st.ft) LS.set('yb.team', team); }
+teamSnap = snapOf(team);
 // 주소에도 코드를 붙여 새로고침이나 즐겨찾기로 열어도 같은 코드를 써요
 if (!isClaude() && location.protocol.startsWith('http') && (P.get('k') !== KEY || P.get('use') || P.get('t'))) { try { const u = new URL(location.href); u.searchParams.delete('t'); u.searchParams.delete('use'); u.searchParams.set('k', KEY); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {} }
 const keyTail = () => KEY.slice(-4);
@@ -662,7 +686,7 @@ const curPit = g => g && g.rec && g.rec.pit.length ? g.rec.pit[g.rec.pit.length 
 const PC_ACTS = ['ball', 'strike', 'foul', 'out', 'next'];
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const BUILD = '20261218x';
+const BUILD = '20261218y';
 const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
@@ -747,8 +771,8 @@ function startDb() {
     }, e => setChip('err', '연결 끊김'));
     db.doc('team/main').onSnapshot(snap => {
       if (snap.exists) {
-        const t = cleanTeam((snap.data() || {}).team);
-        if (t.t > team.t) { team = t; LS.set('yb.team', team); if (route === 'team' && !document.activeElement?.closest('#teamBody')) fillTeam(); renderHome(); }
+        const t = cleanTeamFt((snap.data() || {}).team);
+        if (t.t > team.t) { const r = mergeTeam(team, t, false); team = r.nt; storeTeam(); if (route === 'team' && !document.activeElement?.closest('#teamBody')) fillTeam(); renderHome(); }
         else if (!snap.metadata.fromCache && firstTeam && team.t > t.t) wTeam(team);
       } else if (!snap.metadata.fromCache && firstTeam && team.t) wTeam(team);
       if (!snap.metadata.fromCache) firstTeam = false;
@@ -770,7 +794,7 @@ function connectMq() {
     if (Sync.mq) { const old = Sync.mq; Sync.mq = null; try { old.end(true); } catch (e) {} }
     const c = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {reconnectPeriod: 3000, connectTimeout: 10000, keepalive: 20, clean: true});
     Sync.mq = c; Sync.downSince = Date.now();
-    c.on('connect', () => { if (Sync.mq !== c) return; Sync.downSince = 0; setChip('ok', '연결됨'); c.subscribe(Sync.topic, {qos: 1}); c.subscribe(rtcBase() + '/#', {qos: 0}); c.subscribe(batTopic(), {qos: 0}); c.subscribe(teamTopic(), {qos: 1}); if (route !== 'board') { c.subscribe(rosterTopic(), {qos: 1}); c.subscribe(gamesTopic(), {qos: 1}); if (matches.length) setTimeout(() => pushGames(true), 3000); clearTimeout(teamSettle.t); pushTeam.wait = true; teamSettle.t = setTimeout(() => { if (Sync.mq === c) teamSettle(); }, 3500); } if (route === 'board' && !COVER_PAGE) { batStart(); batPub(); rtcSend('toCtl', {k: 'hello'}); } if (Mic.on) micOffer(); if (route === 'control' && live && !live.final && !isPractice()) setTimeout(() => { if (Sync.mq === c && c.connected && route === 'control' && live && !live.final && !isPractice()) publish(live); }, 2500); });
+    c.on('connect', () => { if (Sync.mq !== c) return; Sync.downSince = 0; setChip('ok', '연결됨'); c.subscribe(Sync.topic, {qos: 1}); c.subscribe(rtcBase() + '/#', {qos: 0}); c.subscribe(batTopic(), {qos: 0}); c.subscribe(teamTopic(), {qos: 1}); if (route === 'team') renderTeamSync(); if (route !== 'board') { c.subscribe(rosterTopic(), {qos: 1}); c.subscribe(gamesTopic(), {qos: 1}); if (matches.length) setTimeout(() => pushGames(true), 3000); clearTimeout(teamSettle.t); pushTeam.wait = true; teamSettle.t = setTimeout(() => { if (Sync.mq === c) teamSettle(); }, 3500); } if (route === 'board' && !COVER_PAGE) { batStart(); batPub(); rtcSend('toCtl', {k: 'hello'}); } if (Mic.on) micOffer(); if (route === 'control' && live && !live.final && !isPractice()) setTimeout(() => { if (Sync.mq === c && c.connected && route === 'control' && live && !live.final && !isPractice()) publish(live); }, 2500); });
     c.on('reconnect', () => { if (Sync.mq === c) setChip('loc', '다시 연결 중'); });
     c.on('offline', () => { if (Sync.mq !== c) return; if (!Sync.downSince) Sync.downSince = Date.now(); setChip('err', '연결 끊김'); });
     c.on('close', () => { if (Sync.mq === c && !Sync.downSince) Sync.downSince = Date.now(); });
@@ -1432,14 +1456,15 @@ function renderAfter() {
 
 /* ---------- team ---------- */
 function saveTeam() {
-  team.t = Date.now(); LS.set('yb.team', team);
+  const now = Date.now(); for (const f of SF) if (JSON.stringify(team[f]) !== teamSnap[f]) team.ft[f] = now;
+  team.t = now; storeTeam();
   clearTimeout(saveTeam.t); saveTeam.t = setTimeout(() => { if (Sync.mode === 'db') wTeam(team); }, 700);
   pushTeam();
 }
 function fillTeam() {
   $('#tName').value = team.name; $('#tShort').value = team.short; $('#tColor').value = team.color; $('#tInn').value = String(team.innings); $('#tSty').value = team.sty; drawTeamEmb();
   $('#tOpps').value = team.opps.join(', '); $('#tSoopName').value = team.soopName; $('#tSoopUrl').value = team.soopUrl;
-  renderPlayers();
+  renderPlayers(); renderTeamSync();
   $('#codeNow').textContent = KEY; $('#tCode').value = ''; $('#codeCard').style.display = isClaude() ? 'none' : '';
   $('#shareNote').textContent = isClaude()
     ? '지금은 Claude 안에서 열려 있어서, 이 링크를 연 사람이 Claude에 로그인해 있고 이 페이지를 공유받았을 때만 같은 팀 정보와 점수를 봐요.'
@@ -1527,33 +1552,88 @@ let teamHeard = false;
 function teamOut() {
   const d = {name: team.name, short: team.short, color: team.color, innings: team.innings, opps: team.opps, soopName: team.soopName, soopUrl: team.soopUrl, sty: team.sty, pcOn: team.pcOn,
     players: team.players.map(p => ({no: p.no, name: p.hide ? '' : p.name, hide: p.hide, gr: p.gr})), logo: team.logo, lib: team.lib};
-  let msg = {by: DEV, t: num(team.t), rosterT: num(team.rosterT), v: 1, d};
+  let msg = {by: DEV, t: num(team.t), rosterT: num(team.rosterT), v: 2, ft: team.ft, d};
   if (JSON.stringify(msg).length > 180000) { d.lib = team.lib.map(x => ({...x, logo: ''})); msg.noLibLogo = true; }
   if (JSON.stringify(msg).length > 180000) { delete d.logo; msg.noLogo = true; }
   return JSON.stringify(msg);
 }
 function pushTeam(now) {
   clearTimeout(pushTeam.t);
-  if (pushTeam.wait || !(num(team.t) > 0) || route === 'board') return;
-  pushTeam.t = setTimeout(() => { if (Sync.mode === 'mq' && Sync.mq && Sync.mq.connected) try { Sync.mq.publish(teamTopic(), teamOut(), {retain: true, qos: 1}); } catch (e) {} }, now ? 0 : 900);
+  if (pushTeam.wait || teamBlank(team) || route === 'board') return;
+  pushTeam.t = setTimeout(() => { if (Sync.mode === 'mq' && Sync.mq && Sync.mq.connected && !teamBlank(team)) try { Sync.mq.publish(teamTopic(), teamOut(), {retain: true, qos: 1}); LS.set('yb.teamTx', Date.now()); renderTeamSync(); } catch (e) {} }, now ? 0 : 900);
 }
 function teamSettle() { pushTeam.wait = false; if (LS.get('yb.adopt', '') === KEY) LS.set('yb.adopt', ''); pushTeam(true); }
+// 두 팀 정보를 칸마다 합쳐요. 빈 칸은 채워진 칸을 절대 못 이겨요. force면 받은 쪽의 채워진 칸을 써요
+function mergeTeam(loc, inc, force, flags) {
+  flags = flags || {};
+  const nt = {...loc, ft: {...loc.ft}}; const took = [], ahead = [];
+  for (const f of SF) {
+    if (f === 'logo' && flags.noLogo) { if (!blankF(f, loc[f])) ahead.push(f); continue; }
+    const li = loc[f], ri = inc[f], lt = num(loc.ft[f]), rt = num(inc.ft[f]);
+    if (JSON.stringify(li) === JSON.stringify(ri)) { nt.ft[f] = Math.max(lt, rt); continue; }
+    const rB = blankF(f, ri), lB = blankF(f, li);
+    let take;
+    if (rB && !lB) take = false;
+    else if (lB && !rB) take = true;
+    else take = force ? !rB : rt > lt;
+    if (take) {
+      let v = ri;
+      if (f === 'players') v = ri.map(p => { if (p.hide && !p.name) { const o = li.find(x => x.no === p.no && x.name); if (o) return {...p, name: o.name}; } return p; });
+      if (f === 'lib' && flags.noLibLogo) v = ri.map(x => { const o = li.find(y => y.name === x.name); return o && o.logo ? {...x, logo: o.logo} : x; });
+      nt[f] = v; nt.ft[f] = Math.max(rt, 1); took.push(f);
+    } else if (!lB) ahead.push(f);
+  }
+  if (took.includes('players')) nt.rosterT = Math.max(num(inc.rosterT), nt.ft.players);
+  nt.t = Math.max(num(loc.t), num(inc.t));
+  return {nt, took, ahead};
+}
 function applyTeam(m) {
-  if (!m || typeof m !== 'object' || !m.d || m.by === DEV) return;
-  const adopting = LS.get('yb.adopt', '') === KEY;
+  if (!m || typeof m !== 'object' || !m.d) return;
+  const rf = applyTeam.refetch; applyTeam.refetch = 0; clearTimeout(applyTeam.rt);
   teamHeard = true;
-  if (!(num(m.t) > num(team.t)) && !adopting) { if (num(team.t) > num(m.t)) pushTeam(); return; }
-  const old = team, d = m.d;
-  const nt = cleanTeam({...old, ...d, code: old.code, t: num(m.t), rosterT: num(m.rosterT), lastLu: old.lastLu, lastPit: old.lastPit});
-  if (m.noLogo) nt.logo = old.logo;
-  if (m.noLibLogo) nt.lib = nt.lib.map(x => { const o = old.lib.find(y => y.name === x.name); return o && o.logo ? {...x, logo: o.logo} : x; });
-  nt.players = nt.players.map(p => { if (p.hide && !p.name) { const o = old.players.find(x => x.no === p.no && x.name); if (o) p.name = o.name; } return p; });
-  team = nt; LS.set('yb.team', team);
+  if (m.by === DEV) { if (rf) toast('서버에 있는 팀 정보는 이 기기가 보낸 거예요'); return; }
+  const adopting = LS.get('yb.adopt', '') === KEY;
+  const inc = cleanTeam({...m.d, code: team.code, t: num(m.t), rosterT: num(m.rosterT)});
+  inc.ft = cleanFt(m.ft, inc, {t: num(m.t), rosterT: num(m.rosterT)});
+  const old = JSON.parse(JSON.stringify(team));
+  const r = mergeTeam(team, inc, adopting || !!rf, {noLogo: !!m.noLogo, noLibLogo: !!m.noLibLogo});
+  LS.set('yb.teamRx', {at: Date.now(), n: r.nt.players.length, name: r.nt.name});
+  if (r.took.length) {
+    if (!teamBlank(old)) LS.set('yb.teamBak', {at: Date.now(), team: old});
+    team = r.nt; storeTeam();
+    if (route === 'team' && !document.activeElement?.closest('#teamBody')) fillTeam();
+    if (route === 'home') renderHome();
+    if (route === 'newgame') renderNewGame();
+    if (route !== 'board') toast(adopting || rf ? `팀 정보를 받아왔어요 (${team.name || '팀'} · 선수 ${team.players.length}명)` : '다른 기기에서 바꾼 팀 정보를 받았어요');
+  } else if (rf) toast(`이미 같은 팀 정보예요 (선수 ${team.players.length}명)`);
   if (adopting) { LS.set('yb.adopt', ''); pushTeam.wait = false; }
-  if (route === 'team' && !document.activeElement?.closest('#teamBody')) fillTeam();
-  if (route === 'home') renderHome();
-  if (route === 'newgame') renderNewGame();
-  if (route !== 'board') toast(adopting ? `팀 설정을 받아왔어요 (${team.name || '팀'} · 선수 ${team.players.length}명)` : '다른 기기에서 바꾼 팀 설정을 받았어요');
+  // 이 기기에만 있는 정보나 더 새 정보가 있으면 합친 걸 다시 올려요
+  if (r.ahead.some(f => JSON.stringify(team[f]) !== JSON.stringify(inc[f]) || num(team.ft[f]) > num(inc.ft[f])) || m.v !== 2) { team.t = Math.max(num(team.t), num(m.t)) + 1; storeTeam(); pushTeam(); }
+  renderTeamSync();
+}
+function refetchTeam() {
+  if (!(Sync.mode === 'mq' && Sync.mq && Sync.mq.connected)) { toast('서버에 연결되지 않았어요. 인터넷을 확인하고 다시 눌러 주세요'); return; }
+  const c = Sync.mq; applyTeam.refetch = 1; toast('팀 정보를 받아오는 중이에요');
+  clearTimeout(applyTeam.rt); applyTeam.rt = setTimeout(() => { if (applyTeam.refetch) { applyTeam.refetch = 0; toast('받을 팀 정보가 아직 없어요. 설정해 둔 기기에서 앱을 새로고침해 주세요'); } }, 6000);
+  for (const tp of [teamTopic(), gamesTopic()]) try { c.unsubscribe(tp, () => { if (Sync.mq === c) c.subscribe(tp, {qos: 1}); }); } catch (e) {}
+}
+function restoreTeamBak() {
+  const b = LS.get('yb.teamBak', null); if (!b || !b.team) return;
+  if (!confirm('다른 기기에서 받기 전 팀 정보로 되돌릴까요? (선수 ' + ((b.team.players || []).length) + '명)')) return;
+  const bt = cleanTeam(b.team), now = Date.now();
+  for (const f of SF) { team[f] = bt[f]; team.ft[f] = blankF(f, bt[f]) ? 0 : now; }
+  team.rosterT = now; team.t = now; storeTeam(); LS.set('yb.teamBak', null);
+  fillTeam(); pushTeam(true); toast('되돌렸어요. 다른 기기에도 맞춰져요');
+}
+function renderTeamSync() {
+  const el = $('#teamSync'); if (!el || isClaude()) { if (el) el.style.display = 'none'; return; }
+  const hm = t => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const rx = LS.get('yb.teamRx', null), tx = num(LS.get('yb.teamTx', 0)), bak = LS.get('yb.teamBak', null);
+  const on = Sync.mode === 'mq' && Sync.mq && Sync.mq.connected;
+  el.innerHTML = `<div class="small"><b>${on ? '서버 연결됨' : '서버 연결 안 됨'}</b> · 팀 코드 ${esc(KEY)}</div>
+    <div class="small mute">${rx ? `팀 정보 받음 · ${hm(rx.at)} · 선수 ${num(rx.n)}명` : '아직 받은 팀 정보 없음'}${tx ? ` · 보냄 ${hm(tx)}` : ''} · 앱 ${BUILD.slice(4)}</div>
+    <button id="tsGet" style="width:100%;margin-top:8px">팀 정보 다시 받아오기</button>${bak && bak.team && !teamBlank(cleanTeam(bak.team)) ? `<button id="tsBak" style="width:100%;margin-top:6px">받기 전 팀 정보로 되돌리기 (${hm(bak.at)})</button>` : ''}`;
+  $('#tsGet').onclick = refetchTeam; if ($('#tsBak')) $('#tsBak').onclick = restoreTeamBak;
 }
 // 같은 팀 코드를 쓰는 다른 조작폰과 명단 같이 쓰기 (이름 숨김 선수는 등번호만 보내요)
 const rosterTopic = () => 'ybcast/v1/' + KEY + '/roster';
@@ -1588,10 +1668,10 @@ function applyGames(msg) {
   if (ch) { saveMatches(); if (route === 'newgame') renderNewGame(); if (route === 'home') renderHome(); }
 }
 function applyRoster(m) {
-  if (!m || !Array.isArray(m.players) || num(m.t) <= num(team.rosterT) || m.by === DEV) return;
+  if (!m || !Array.isArray(m.players) || blankF('players', m.players) || num(m.t) <= num(team.rosterT) || num(m.t) <= num(team.ft.players) || m.by === DEV) return;
   const old = team.players;
   team.players = m.players.slice(0, 60).map(cleanP).map(p => { if (p.hide && !p.name) { const o = old.find(x => x.no === p.no && x.hide && x.name); if (o) p.name = o.name; } return p; });
-  team.rosterT = num(m.t); LS.set('yb.team', team);
+  team.rosterT = num(m.t); team.ft.players = num(m.t); storeTeam();
   if (route === 'team') renderPlayers();
   toast(`다른 조작폰에서 보낸 선수 명단을 받았어요 (${team.players.length}명)`);
 }
