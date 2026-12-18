@@ -161,6 +161,14 @@ body.boardmode #v-board .hint{display:none}
 #bdMeta{font-size:10px;line-height:1;color:#fff;opacity:.55;padding:3px 6px;text-shadow:0 0 2px #000;font-variant-numeric:tabular-nums}
 #bdMeta i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#f5a623;margin-right:4px;vertical-align:1px}
 #bdMeta.ok i{background:#2ecc71}
+#bdBat{display:inline-flex;align-items:center;gap:5px;margin:3px 6px;padding:3px 8px;border-radius:999px;background:rgba(10,20,15,.78);color:#fff;font-size:12px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+#bdBat b{display:inline-block;width:20px;height:10px;border:1.5px solid #fff;border-radius:2px;position:relative}
+#bdBat b:after{content:'';position:absolute;right:-4px;top:2px;width:2px;height:4px;background:#fff;border-radius:0 1px 1px 0}
+#bdBat b i{position:absolute;left:1px;top:1px;bottom:1px;background:#2ecc71;border-radius:1px}
+#bdBat.low b i{background:#ff5a4f}#bdBat.low{color:#ffb3ad}
+.batline{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;margin-top:10px;font-size:14px}
+.batline.low{border-color:#d9534f;background:rgba(217,83,79,.1)}
+.batline button{min-height:36px;padding:4px 10px;font-size:13px}
 
 @media(prefers-reduced-motion:reduce){*{transition:none!important}button:active{transform:none}}
 </style>
@@ -293,6 +301,7 @@ body.boardmode #v-board .hint{display:none}
 <section class="view" id="v-board">
   <div class="sbwrap" id="boardStrip"></div>
   <div id="bdMeta"></div>
+  <div id="bdBat" hidden></div>
   <div class="hint">이 화면은 중계폰 프리즘 웹 위젯에 넣는 점수판이에요. 배경은 투명하게 나가요. <a href="#home">홈으로</a></div>
 </section>
 
@@ -415,7 +424,7 @@ const ACT = {
 };
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const BUILD = '20261218h';
+const BUILD = '20261218i';
 const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
@@ -520,11 +529,11 @@ function connectMq() {
     if (Sync.mq) { const old = Sync.mq; Sync.mq = null; try { old.end(true); } catch (e) {} }
     const c = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {reconnectPeriod: 3000, connectTimeout: 10000, keepalive: 20, clean: true});
     Sync.mq = c; Sync.downSince = Date.now();
-    c.on('connect', () => { if (Sync.mq !== c) return; Sync.downSince = 0; setChip('ok', '연결됨'); c.subscribe(Sync.topic, {qos: 1}); c.subscribe(rtcBase() + '/#', {qos: 0}); if (route === 'board') rtcSend('toCtl', {k: 'hello'}); if (Mic.on) micOffer(); if (route === 'control' && live && !live.final && !isPractice()) setTimeout(() => { if (Sync.mq === c && c.connected && route === 'control' && live && !live.final && !isPractice()) publish(live); }, 2500); });
+    c.on('connect', () => { if (Sync.mq !== c) return; Sync.downSince = 0; setChip('ok', '연결됨'); c.subscribe(Sync.topic, {qos: 1}); c.subscribe(rtcBase() + '/#', {qos: 0}); c.subscribe(batTopic(), {qos: 0}); if (route === 'board') { batStart(); batPub(); } if (route === 'board') rtcSend('toCtl', {k: 'hello'}); if (Mic.on) micOffer(); if (route === 'control' && live && !live.final && !isPractice()) setTimeout(() => { if (Sync.mq === c && c.connected && route === 'control' && live && !live.final && !isPractice()) publish(live); }, 2500); });
     c.on('reconnect', () => { if (Sync.mq === c) setChip('loc', '다시 연결 중'); });
     c.on('offline', () => { if (Sync.mq !== c) return; if (!Sync.downSince) Sync.downSince = Date.now(); setChip('err', '연결 끊김'); });
     c.on('close', () => { if (Sync.mq === c && !Sync.downSince) Sync.downSince = Date.now(); });
-    c.on('message', (tp, buf) => { if (Sync.mq !== c) return; let g = null; try { g = JSON.parse(String(buf)); } catch (e) { return; } if (tp !== Sync.topic) { onRtc(tp, g); return; } Sync.lastRx = Date.now(); Sync.everRx = true; onRemoteLive(g, true); updMeta(); });
+    c.on('message', (tp, buf) => { if (Sync.mq !== c) return; let g = null; try { g = JSON.parse(String(buf)); } catch (e) { return; } if (tp === batTopic()) { if (!(route === 'board' && batMine)) applyBat(g); return; } if (tp !== Sync.topic) { onRtc(tp, g); return; } Sync.lastRx = Date.now(); Sync.everRx = true; onRemoteLive(g, true); updMeta(); });
   } catch (e) { setChip('err', '서버 연결 실패'); }
 }
 function mqTick() {
@@ -631,6 +640,54 @@ async function onRtc(tp, m) {
     }
   }
 }
+/* ---------- 방송하는 폰 배터리 ----------
+   점수판 화면(프리즘 웹 위젯 안)이 그 폰 배터리를 읽어 같은 팀 코드로 보내요.
+   프리즘 안에서 배터리를 읽을 수 있는지는 시험이 필요해요. 못 읽으면 na를 보내 조작 화면에 알려요. */
+const batTopic = () => 'ybcast/v1/' + KEY + '/bat';
+let Bat = LS.get('yb.bat', null), batMine = null, batStarted = false, batWarned = 0;
+function batFresh() { return Bat && Date.now() - num(Bat.t) < 6 * 60000; }
+function batPub() { if (batMine && Sync.mode === 'mq' && Sync.mq && Sync.mq.connected) try { Sync.mq.publish(batTopic(), JSON.stringify(batMine), {retain: true, qos: 0}); } catch (e) {} }
+function batSend(o) { o.t = Date.now(); o.by = DEV; batMine = o; applyBat(o); batPub(); }
+async function batStart() {
+  if (batStarted || isClaude()) return; batStarted = true;
+  if (!navigator.getBattery) { batSend({na: 1}); setInterval(() => batSend({na: 1}), 120000); return; }
+  try {
+    const b = await navigator.getBattery();
+    const up = () => batSend({lv: Math.round(num(b.level, 0) * 100), ch: b.charging ? 1 : 0});
+    up(); b.addEventListener('levelchange', up); b.addEventListener('chargingchange', up); setInterval(up, 60000);
+  } catch (e) { batSend({na: 1}); }
+}
+function applyBat(o) {
+  if (!o || typeof o !== 'object' || !num(o.t)) return;
+  if (Bat && num(o.t) < num(Bat.t) - 1000 && o.by !== Bat.by) return;
+  // 배터리를 읽는 점수판이 따로 있으면, 못 읽는 다른 점수판 소식으로 덮지 않아요
+  if (o.na && Bat && !Bat.na && o.by !== Bat.by && num(o.t) - num(Bat.t) < 3 * 60000) return;
+  Bat = {lv: o.na ? null : Math.max(0, Math.min(100, num(o.lv))), ch: !!o.ch, na: !!o.na, t: num(o.t), by: String(o.by || '')}; LS.set('yb.bat', Bat);
+  renderBat();
+}
+function renderBat() {
+  const el = $('#bdBat');
+  if (el) {
+    const show = route === 'board' && !isClaude() && batFresh() && Bat.lv !== null && !(live && live.bat === false);
+    el.hidden = !show;
+    if (show) { el.className = Bat.lv <= 20 && !Bat.ch ? 'low' : ''; el.innerHTML = `<b><i style="width:${Math.max(2, Math.round(Bat.lv / 100 * 16))}px"></i></b>${Bat.lv}%${Bat.ch ? ' 충전 중' : ''}`; }
+  }
+  const ln = $('#batLine'); if (!ln) return;
+  if (isPractice() || isClaude()) { ln.innerHTML = ''; return; }
+  const onBoard = !(live && live.bat === false);
+  let txt, low = false;
+  if (!Bat) txt = '방송하는 폰 배터리: 아직 소식 없음';
+  else if (Bat.na) txt = '방송하는 폰 배터리: 프리즘 점수판에서 배터리를 못 읽어요';
+  else {
+    const ago = Math.floor((Date.now() - Bat.t) / 60000);
+    low = Bat.lv <= 20 && !Bat.ch && batFresh();
+    txt = `방송하는 폰 배터리 <b>${Bat.lv}%</b>${Bat.ch ? ' 충전 중' : ''}${ago >= 3 ? ` · ${ago}분 전 소식` : ''}`;
+    if (low) { txt += '<br><span style="color:#d9534f">보조배터리를 꽂아 주세요</span>'; if (Date.now() - batWarned > 10 * 60000) { batWarned = Date.now(); toast('방송하는 폰 배터리가 ' + Bat.lv + '%예요'); if (navigator.vibrate) try { navigator.vibrate([200, 100, 200]); } catch (e) {} } }
+  }
+  ln.innerHTML = `<div class="batline ${low ? 'low' : ''}"><span>${txt}</span>${live && !live.final ? `<button id="batTog">점수판 표시 ${onBoard ? '끄기' : '켜기'}</button>` : ''}</div>`;
+  const tb = $('#batTog'); if (tb) tb.onclick = () => { if (!live) return; live.bat = live.bat === false; commit(); toast(live.bat === false ? '점수판에서 배터리를 숨겼어요' : '점수판에 배터리를 보여요'); };
+}
+setInterval(() => { if (route === 'board' || route === 'control') renderBat(); }, 30000);
 function updMeta() {
   const el = $('#bdMeta'); if (!el || route !== 'board' || isClaude()) { if (el) el.textContent = ''; return; }
   const fresh = Sync.lastRx && Date.now() - Sync.lastRx < 12000;
@@ -753,7 +810,7 @@ function renderBoard() {
   const el = $('#boardStrip');
   el.innerHTML = stripHtml(live, (team.short ? team.short + ' 경기 준비 중' : '경기 준비 중') + (isClaude() ? '' : ' · 코드 ' + keyTail()));
   el.classList.toggle('sbhide', !!(live && live.hidden));
-  updMeta();
+  updMeta(); renderBat();
 }
 
 /* ---------- home ---------- */
@@ -1031,6 +1088,7 @@ function renderControl() {
   body.innerHTML = `
     ${isPractice() ? '<div class="notice">연습 모드예요. 여기서 누른 건 방송 점수판에 나가지 않아요. <button id="pReset">처음부터</button></div>' : ''}
     <div id="ctlNotice"></div>
+    <div id="batLine"></div>
     ${g.final ? `<div class="notice">경기가 끝났어요. <button data-go="newgame">새 경기</button></div>` : ''}
     <div class="sbwrap" style="margin-top:12px${g.hidden ? ';opacity:.4' : ''}">${stripHtml(g)}</div>
     ${g.hidden ? '<p class="small mute" style="margin:4px 0 0">점수판이 방송에서 숨겨져 있어요.</p>' : ''}
@@ -1071,7 +1129,7 @@ function renderControl() {
   micUi();
   const pr = $('#pReset'); if (pr) pr.onclick = () => { practice = practiceGame(); phist = []; LS.set('yb.practice', practice); renderControl(); };
   if (g.final) $$('#ctlBody [data-a], #nextBtn').forEach(b => b.disabled = true);
-  checkNotice();
+  checkNotice(); renderBat();
 }
 $('#ctlBody').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) act(b.dataset.a); });
 function act(a) {
