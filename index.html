@@ -161,14 +161,8 @@ body.boardmode #v-board .hint{display:none}
 #bdMeta{font-size:10px;line-height:1;color:#fff;opacity:.55;padding:3px 6px;text-shadow:0 0 2px #000;font-variant-numeric:tabular-nums}
 #bdMeta i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#f5a623;margin-right:4px;vertical-align:1px}
 #bdMeta.ok i{background:#2ecc71}
-#bdBat{display:inline-flex;align-items:center;gap:5px;margin:3px 6px;padding:3px 8px;border-radius:999px;background:rgba(10,20,15,.78);color:#fff;font-size:12px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
-#bdBat b{display:inline-block;width:20px;height:10px;border:1.5px solid #fff;border-radius:2px;position:relative}
-#bdBat b:after{content:'';position:absolute;right:-4px;top:2px;width:2px;height:4px;background:#fff;border-radius:0 1px 1px 0}
-#bdBat b i{position:absolute;left:1px;top:1px;bottom:1px;background:#2ecc71;border-radius:1px}
-#bdBat.low b i{background:#ff5a4f}#bdBat.low{color:#ffb3ad}
 .batline{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;margin-top:10px;font-size:14px}
 .batline.low{border-color:#d9534f;background:rgba(217,83,79,.1)}
-.batline button{min-height:36px;padding:4px 10px;font-size:13px}
 
 @media(prefers-reduced-motion:reduce){*{transition:none!important}button:active{transform:none}}
 </style>
@@ -301,7 +295,6 @@ body.boardmode #v-board .hint{display:none}
 <section class="view" id="v-board">
   <div class="sbwrap" id="boardStrip"></div>
   <div id="bdMeta"></div>
-  <div id="bdBat" hidden></div>
   <div class="hint">이 화면은 중계폰 프리즘 웹 위젯에 넣는 점수판이에요. 배경은 투명하게 나가요. <a href="#home">홈으로</a></div>
 </section>
 
@@ -424,7 +417,7 @@ const ACT = {
 };
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const BUILD = '20261218i';
+const BUILD = '20261218j';
 const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
@@ -666,15 +659,9 @@ function applyBat(o) {
   renderBat();
 }
 function renderBat() {
-  const el = $('#bdBat');
-  if (el) {
-    const show = route === 'board' && !isClaude() && batFresh() && Bat.lv !== null && !(live && live.bat === false);
-    el.hidden = !show;
-    if (show) { el.className = Bat.lv <= 20 && !Bat.ch ? 'low' : ''; el.innerHTML = `<b><i style="width:${Math.max(2, Math.round(Bat.lv / 100 * 16))}px"></i></b>${Bat.lv}%${Bat.ch ? ' 충전 중' : ''}`; }
-  }
+  // 배터리는 조작 화면에만 보여요. 방송 화면(점수판)에는 나오지 않아요
   const ln = $('#batLine'); if (!ln) return;
   if (isPractice() || isClaude()) { ln.innerHTML = ''; return; }
-  const onBoard = !(live && live.bat === false);
   let txt, low = false;
   if (!Bat) txt = '방송하는 폰 배터리: 아직 소식 없음';
   else if (Bat.na) txt = '방송하는 폰 배터리: 프리즘 점수판에서 배터리를 못 읽어요';
@@ -684,8 +671,7 @@ function renderBat() {
     txt = `방송하는 폰 배터리 <b>${Bat.lv}%</b>${Bat.ch ? ' 충전 중' : ''}${ago >= 3 ? ` · ${ago}분 전 소식` : ''}`;
     if (low) { txt += '<br><span style="color:#d9534f">보조배터리를 꽂아 주세요</span>'; if (Date.now() - batWarned > 10 * 60000) { batWarned = Date.now(); toast('방송하는 폰 배터리가 ' + Bat.lv + '%예요'); if (navigator.vibrate) try { navigator.vibrate([200, 100, 200]); } catch (e) {} } }
   }
-  ln.innerHTML = `<div class="batline ${low ? 'low' : ''}"><span>${txt}</span>${live && !live.final ? `<button id="batTog">점수판 표시 ${onBoard ? '끄기' : '켜기'}</button>` : ''}</div>`;
-  const tb = $('#batTog'); if (tb) tb.onclick = () => { if (!live) return; live.bat = live.bat === false; commit(); toast(live.bat === false ? '점수판에서 배터리를 숨겼어요' : '점수판에 배터리를 보여요'); };
+  ln.innerHTML = `<div class="batline ${low ? 'low' : ''}"><span>${txt}</span></div>`;
 }
 setInterval(() => { if (route === 'board' || route === 'control') renderBat(); }, 30000);
 function updMeta() {
