@@ -203,6 +203,15 @@ a{color:var(--clay)}
 .sb.dmd .sct .B i.on{background:var(--ball)}.sb.dmd .sct .S i.on{background:var(--strike)}.sb.dmd .sct .O i.on{background:var(--out)}
 .sb.dmd .bt{grid-column:1/-1;display:flex;justify-content:space-between;gap:.6em;padding:.22em .6em;background:rgba(0,0,0,.35);font-size:.62em;white-space:nowrap;overflow:hidden}
 .sb.dmd .fin2{font-family:"Black Han Sans",sans-serif;font-size:1.3em;text-align:center;line-height:1.1}
+.em{display:inline-flex;align-items:center;justify-content:center;width:1.3em;height:1.3em;border-radius:.3em;margin-right:.3em;vertical-align:-.28em;font-weight:800;color:#fff;overflow:hidden;flex:none;text-shadow:0 0 2px rgba(0,0,0,.5)}
+.em.img{background:#fff}.em img{width:100%;height:100%;object-fit:contain;display:block}
+#coverCard .em{width:1.1em;height:1.1em}
+.tpick{display:flex;align-items:center;gap:10px;width:100%;text-align:start;min-height:48px;margin:4px 0}
+.tpick .em{font-size:20px;margin:0}
+.tpick small{color:var(--mute);margin-left:auto}
+.embrow{display:flex;align-items:center;gap:10px;margin-top:8px}
+.embrow .em{font-size:30px;margin:0}
+.embrow button{min-height:40px}
 .styopt{display:block;width:100%;text-align:start;padding:8px;margin:6px 0;border-radius:14px}
 .styopt.on{box-shadow:inset 0 0 0 3px var(--turf)}
 .styopt .nm{font-weight:700;font-size:14px;margin:0 0 6px}
@@ -322,6 +331,8 @@ body.coverpage #coverCard{display:flex}
       <div><label for="tShort">줄임 이름 (3~4글자)</label><input id="tShort" maxlength="5" autocomplete="off" placeholder="예: 한빛"></div>
       <div><label for="tColor">팀 색</label><input id="tColor" type="color" value="#13553a" style="padding:4px"></div>
     </div>
+    <label>우리 팀 엠블럼</label>
+    <div class="embrow" id="tEmb"></div>
     <label for="tInn">기본 이닝 수</label>
     <select id="tInn"><option value="9">9이닝</option><option value="7">7이닝</option><option value="6">6이닝</option><option value="5">5이닝</option><option value="4">4이닝</option></select>
     <label for="tSty">점수판 모양 (새 경기에 쓸 기본값)</label>
@@ -411,18 +422,47 @@ const COVER_PAGE = P.get('cover') === '1'; // 방송 화면 전체를 덮는 가
 const isClaude = () => !!(window.claude && window.claude.use);
 const STYS = {dia: '다이아몬드 강조', slim: '한 줄 막대', line: '이닝별 점수 상자', basic: '예전 모양'};
 const SWATCH = ['#13553a', '#1d4ed8', '#0ea5e9', '#b91c1c', '#ea580c', '#ca8a04', '#7c3aed', '#db2777', '#111827', '#8a8f98'];
-function blankTeam() { return {name: '', short: '', color: '#13553a', innings: 9, players: [], opps: [], soopName: '', soopUrl: '', code: rid(10), sty: 'dia', t: 0}; }
+// 엠블럼은 폰에서 작게 줄인 그림(data URL)만 받아요
+function okLogo(v) { return typeof v === 'string' && v.length < 60000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : ''; }
+function cleanLib(x) { if (!x || typeof x !== 'object' || !x.name) return null; return {name: String(x.name).slice(0, 30), short: String(x.short || '').slice(0, 5), color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '', logo: okLogo(x.logo)}; }
+// 전국 초등학교 야구부 시작 목록 (2025~2026 대회 기사에서 확인한 팀만. 빠진 팀은 직접 넣으면 저장돼요)
+const SCHOOLS = [['서울', '가동초'], ['서울', '백운초'], ['서울', '갈산초'], ['서울', '학동초'], ['인천', '상인천초'], ['인천', '창영초'], ['인천', '동막초'], ['인천', '숭의초'], ['인천', '축현초'], ['인천', '서화초'], ['경기', '부천북초'], ['경기', '수진초'], ['충청', '석교초'], ['충남', '천안남산초'], ['충남', '공주중동초'], ['대구', '칠성초'], ['대구·경북', '옥산초'], ['대구·경북', '본리초'], ['부산', '수영초'], ['광주', '송정동초'], ['광주', '서석초'], ['광주', '수창초'], ['전북', '전주진북초'], ['전남', '순천남산초']];
+function em(t) {
+  if (!t) return '';
+  const lg = okLogo(t.logo);
+  if (lg) return `<span class="em img"><img src="${lg}" alt=""></span>`;
+  const ch = String(t.short || t.name || '?').trim().slice(0, 1) || '?';
+  return `<span class="em" style="background:${esc(/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : '#8a8f98')}">${esc(ch)}</span>`;
+}
+async function readEmblem(file) {
+  if (!file || !/^image\//.test(file.type)) throw new Error('img');
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    const S = 96, c = document.createElement('canvas'); c.width = S; c.height = S; const x = c.getContext('2d');
+    const k = Math.min(S / img.naturalWidth, S / img.naturalHeight); const w = img.naturalWidth * k, h = img.naturalHeight * k;
+    x.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
+    let d = c.toDataURL('image/webp', .85); if (!/^data:image\/webp/.test(d)) d = c.toDataURL('image/png');
+    if (d.length > 40000) d = c.toDataURL('image/jpeg', .8);
+    return okLogo(d);
+  } finally { URL.revokeObjectURL(url); }
+}
+function pickImage() { return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = () => res(i.files && i.files[0]); i.click(); }); }
+async function askEmblem() { const f = await pickImage(); if (!f) return null; try { const d = await readEmblem(f); if (!d) throw 0; return d; } catch (e) { toast('그림을 읽지 못했어요. 다른 사진으로 해 봐요'); return null; } }
+function libGet(name) { const n = String(name || '').trim(); return n ? team.lib.find(x => x.name === n) : null; }
+function libPut(o) { const n = String(o.name || '').trim(); if (!n) return; const old = libGet(n); const v = cleanLib({...(old || {}), ...o, name: n}); if (!v) return; team.lib = [v, ...team.lib.filter(x => x.name !== n)].slice(0, 60); saveTeam(); }
+function blankTeam() { return {name: '', short: '', color: '#13553a', innings: 9, players: [], opps: [], soopName: '', soopUrl: '', code: rid(10), sty: 'dia', logo: '', lib: [], t: 0}; }
 function cleanTeam(t) {
   const b = blankTeam(); if (!t || typeof t !== 'object') return b;
   return {name: String(t.name || '').slice(0, 40), short: String(t.short || '').slice(0, 5), color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : b.color,
     innings: [4,5,6,7,9].includes(num(t.innings)) ? num(t.innings) : 9,
     players: Array.isArray(t.players) ? t.players.slice(0, 40).map(p => ({no: String(p.no ?? '').slice(0, 3), name: String(p.name || '').slice(0, 20), hide: !!p.hide})) : [],
     opps: Array.isArray(t.opps) ? t.opps.map(x => String(x).slice(0, 30)).slice(0, 20) : [],
-    soopName: String(t.soopName || '').slice(0, 60), soopUrl: String(t.soopUrl || '').slice(0, 200), code: /^[a-z0-9]{6,16}$/.test(t.code) ? t.code : b.code, sty: STYS[t.sty] ? t.sty : 'dia', t: num(t.t)};
+    soopName: String(t.soopName || '').slice(0, 60), soopUrl: String(t.soopUrl || '').slice(0, 200), code: /^[a-z0-9]{6,16}$/.test(t.code) ? t.code : b.code, sty: STYS[t.sty] ? t.sty : 'dia', logo: okLogo(t.logo), lib: Array.isArray(t.lib) ? t.lib.slice(0, 60).map(cleanLib).filter(Boolean) : [], t: num(t.t)};
 }
 let team = cleanTeam(LS.get('yb.team', null));
 // 팀 링크로 열었을 때 (앱을 따로 올린 경우)
-if (P.get('t')) { try { const bin = atob(P.get('t').replace(/-/g, '+').replace(/_/g, '/')); const t = cleanTeam(JSON.parse(decodeURIComponent(escape(bin)))); if (t.t >= team.t) { team = t; LS.set('yb.team', team); } } catch (e) {} }
+if (P.get('t')) { try { const bin = atob(P.get('t').replace(/-/g, '+').replace(/_/g, '/')); const t = cleanTeam(JSON.parse(decodeURIComponent(escape(bin)))); if (t.t >= team.t) { if (!t.logo) t.logo = team.logo; if (!t.lib.length) t.lib = team.lib; team = t; LS.set('yb.team', team); } } catch (e) {} }
 // 점수가 오가는 팀 코드: 주소의 k가 있으면 그것, 없으면 이 폰의 팀 코드
 const KEY = /^[a-z0-9]{6,16}$/.test(P.get('k') || '') ? P.get('k') : team.code;
 if (KEY !== team.code && !team.name && !team.players.length) { team.code = KEY; LS.set('yb.team', team); }
@@ -451,9 +491,9 @@ seeV(live);
 let records = LS.get('yb.records', []);
 
 /* ---------- game logic ---------- */
-function teamSide(name, short, color, our) { return {name: name || (our ? '우리팀' : '상대팀'), short: (short || name || (our ? '우리' : '상대')).slice(0, 5), color, our}; }
+function teamSide(name, short, color, our, logo) { return {name: name || (our ? '우리팀' : '상대팀'), short: (short || name || (our ? '우리' : '상대')).slice(0, 5), color, our, logo: okLogo(logo)}; }
 function makeGame(o) {
-  const us = teamSide(o.ourName, o.ourShort, o.ourColor, true), them = teamSide(o.oppName, o.oppShort, '#8a8f98', false);
+  const us = teamSide(o.ourName, o.ourShort, o.ourColor, true, o.ourLogo), them = teamSide(o.oppName, o.oppShort, o.oppColor || '#8a8f98', false, o.oppLogo);
   return {id: 'g' + Date.now().toString(36), t: Date.now(), started: Date.now(), final: false, hidden: false, talk: false,
     innings: o.innings, place: o.place || '', away: o.weTop ? us : them, home: o.weTop ? them : us,
     inning: 1, half: 'top', b: 0, s: 0, o: 0, bases: [0, 0, 0], r: {away: 0, home: 0}, line: {away: [], home: []},
@@ -496,7 +536,7 @@ const ACT = {
 };
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const BUILD = '20261218m';
+const BUILD = '20261218n';
 const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
@@ -536,7 +576,7 @@ function publish(g) {
 }
 function validGame(g) {
   if (!(g && typeof g === 'object' && g.away && g.home && g.r && Array.isArray(g.bases) && num(g.t) > 0)) return false;
-  for (const k of ['away', 'home']) { if (!/^#[0-9a-f]{6}$/i.test(g[k].color)) g[k].color = '#8a8f98'; g[k].name = String(g[k].name || ''); g[k].short = String(g[k].short || '').slice(0, 5); g.r[k] = num(g.r[k]); }
+  for (const k of ['away', 'home']) { if (!/^#[0-9a-f]{6}$/i.test(g[k].color)) g[k].color = '#8a8f98'; g[k].name = String(g[k].name || ''); g[k].short = String(g[k].short || '').slice(0, 5); g[k].logo = okLogo(g[k].logo); g.r[k] = num(g.r[k]); }
   if (!g.line || !Array.isArray(g.line.away) || !Array.isArray(g.line.home)) g.line = {away: [], home: []};
   if (!Array.isArray(g.lineup)) g.lineup = [];
   ['inning', 'b', 's', 'o', 'ourIdx', 'oppIdx', 'innings'].forEach(k => g[k] = num(g[k], k === 'inning' ? 1 : 0));
@@ -781,7 +821,7 @@ function boardUrl() { return isClaude() ? (ART_URL ? ART_URL + '#board' : '') : 
 function coverUrl() { return isClaude() ? '' : baseUrl() + '?k=' + KEY + '&cover=1#board'; }
 function teamLink() {
   if (isClaude()) return ART_URL;
-  const b = btoa(unescape(encodeURIComponent(JSON.stringify(team)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b = btoa(unescape(encodeURIComponent(JSON.stringify({...team, logo: '', lib: []})))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return baseUrl() + '?k=' + team.code + '&t=' + b + '#home';
 }
 function copyBoard() {
@@ -828,8 +868,8 @@ function askCover(k) {
 function openSty() {
   if (!live) return;
   const ok = ourKey(live), tk = oppKey(live);
-  const d = {sty: STYS[live.sty] ? live.sty : 'basic', us: live[ok].color, them: live[tk].color};
-  const demo = () => { const g = clone(live); g.sty = d.sty; g[ok].color = d.us; g[tk].color = d.them; return g; };
+  const d = {sty: STYS[live.sty] ? live.sty : 'basic', us: live[ok].color, them: live[tk].color, usL: live[ok].logo || '', themL: live[tk].logo || ''};
+  const demo = () => { const g = clone(live); g.sty = d.sty; g[ok].color = d.us; g[tk].color = d.them; g[ok].logo = d.usL; g[tk].logo = d.themL; return g; };
   const sw = (key) => `<div class="sw">${SWATCH.map(c => `<button data-sw="${key}" data-c="${c}" class="${d[key].toLowerCase() === c ? 'on' : ''}" style="background:${c}" aria-label="색 ${c}"></button>`).join('')}</div>`;
   const draw = () => {
     sheet(`<h3>점수판 모양 바꾸기</h3>
@@ -837,17 +877,36 @@ function openSty() {
       ${Object.keys(STYS).map(k => { const g = clone(demo()); g.sty = k; return `<button class="styopt ${d.sty === k ? 'on' : ''}" data-sty="${k}"><p class="nm">${esc(STYS[k])}${d.sty === k ? ' ✓' : ''}</p><div class="sbwrap">${stripHtml(g)}</div></button>`; }).join('')}
       <b style="display:block;margin-top:10px">우리 팀 색 (${esc(live[ok].short || live[ok].name)})</b>${sw('us')}
       <b style="display:block">상대팀 색 (${esc(live[tk].short || live[tk].name)})</b>${sw('them')}
+      <b style="display:block">엠블럼</b>
+      <div class="embrow">${em({...live[ok], color: d.us, logo: d.usL})}<button data-emb="usL">우리 팀</button>${em({...live[tk], color: d.them, logo: d.themL})}<button data-emb="themL">상대팀</button></div>
+      <p class="small mute" style="margin:4px 0 8px">학교 홈페이지의 교표를 캡처하거나 유니폼 마크를 찍어서 넣어요. 엠블럼이 없으면 팀 색에 첫 글자가 나와요.</p>
       <p class="small mute" style="margin:0 0 10px">모양을 바꾸면 점수판 높이가 달라져요. 프리즘에서 점수판 위젯 크기를 한 번 맞춰 주세요.</p>
       <div class="row"><button class="primary" id="styOk">적용</button><button data-close>취소</button></div>`);
     $$('#sheetBody [data-sty]').forEach(b => b.onclick = () => { d.sty = b.dataset.sty; draw(); });
     $$('#sheetBody [data-sw]').forEach(b => b.onclick = () => { d[b.dataset.sw] = b.dataset.c; draw(); });
+    $$('#sheetBody [data-emb]').forEach(b => b.onclick = async () => { const v = await askEmblem(); if (v) { d[b.dataset.emb] = v; draw(); } });
     $('#styOk').onclick = () => {
       closeSheet(); if (!live) return;
-      live.sty = d.sty; live[ok].color = d.us; live[tk].color = d.them; commit();
-      team.sty = d.sty; team.color = d.us; saveTeam();
+      live.sty = d.sty; live[ok].color = d.us; live[tk].color = d.them; live[ok].logo = d.usL; live[tk].logo = d.themL; commit();
+      team.sty = d.sty; team.color = d.us; team.logo = d.usL; saveTeam();
+      libPut({name: live[tk].name, short: live[tk].short, color: d.them, logo: d.themL});
       toast('점수판 모양을 바꿨어요');
     };
   };
+  draw();
+}
+function pickSchool(cb) {
+  let q = '';
+  const draw = () => {
+    const mine = team.lib.filter(x => !q || x.name.includes(q));
+    const list = SCHOOLS.filter(([r, n]) => !q || n.includes(q) || r.includes(q));
+    $('#spList').innerHTML = (mine.length ? `<b style="display:block;margin:6px 0">내가 넣은 팀</b>` + mine.map((x, i) => `<button class="tpick" data-mine="${i}">${em(x)}<span>${esc(x.name)}</span><small>${x.logo ? '엠블럼 있음' : ''}</small></button>`).join('') : '')
+      + `<b style="display:block;margin:10px 0 6px">전국 초등학교 야구부</b>` + (list.length ? list.map(([r, n]) => `<button class="tpick" data-sc="${esc(n)}">${em(libGet(n) || {short: n})}<span>${esc(n)}</span><small>${esc(r)}</small></button>`).join('') : '<p class="small mute">목록에 없어요. 닫고 이름 칸에 직접 써 주세요. 경기를 시작하면 다음부터 여기 "내가 넣은 팀"에 나와요.</p>');
+    $$('#spList [data-mine]').forEach(b => b.onclick = () => { closeSheet(); cb(mine[num(b.dataset.mine)]); });
+    $$('#spList [data-sc]').forEach(b => b.onclick = () => { closeSheet(); const n = b.dataset.sc; cb(libGet(n) || {name: n, short: n}); });
+  };
+  sheet(`<h3>상대팀 고르기</h3><input id="spQ" placeholder="학교 이름이나 지역 검색" autocomplete="off"><p class="small mute" style="margin:6px 0 0">대회 기사에서 확인한 팀부터 넣어 뒀어요. 없는 팀은 이름 칸에 직접 쓰면 돼요.</p><div id="spList" style="max-height:55vh;overflow:auto;margin-top:6px"></div><button data-close style="width:100%;margin-top:8px">닫기</button>`);
+  $('#spQ').oninput = e => { q = e.target.value.trim(); draw(); };
   draw();
 }
 function uncover() { if (!live || !live.cover) return; delete live.cover; commit(); toast('가리기를 풀었어요'); }
@@ -903,7 +962,7 @@ function stripHtml(g, empty) {
   if (!g) return `<div class="sb wait">${esc(empty || '경기 준비 중')}</div>`;
   const bat = side(g), bb = batter(g);
   const baseFill = i => g.bases[i] ? '#ffd166' : 'rgba(255,255,255,.22)';
-  const tm = k => `<div class="tm"><i style="background:${esc(g[k].color)}"></i><b class="${!g.final && bat === k ? 'at' : ''}">${esc(g[k].short || g[k].name)}</b><span>${num(g.r[k])}</span></div>`;
+  const tm = k => `<div class="tm"><i style="background:${esc(g[k].color)}"></i><b class="${!g.final && bat === k ? 'at' : ''}">${em(g[k])}${esc(g[k].short || g[k].name)}</b><span>${num(g.r[k])}</span></div>`;
   const inn = g.final ? `<div class="inn fin">경기<br>종료</div>` : `<div class="inn">${num(g.inning, 1)}<small>${g.half === 'top' ? '▲ 초' : '▼ 말'}</small></div>`;
   const who = g[bat].our ? `${bb.order}번 타자 · ${esc(bb.no ? bb.no + '번 ' : '')}${esc(bb.name)}` : `${esc(g[bat].short)} ${bb.order}번 타자`;
   const extra = !g.final && num(g.inning) > num(g.innings) ? ' · 연장' : '';
@@ -913,19 +972,19 @@ function stripHtml(g, empty) {
   if (g.sty === 'dia') {
     const fill = i => g.bases[i] ? '#ffb020' : 'rgba(255,255,255,.16)';
     const big = `<svg viewBox="0 0 60 50" aria-label="주자"><path d="M30 44 L48 26 L30 8 L12 26 Z" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.2"/><rect x="42" y="20" width="12" height="12" transform="rotate(45 48 26)" fill="${fill(0)}"/><rect x="24" y="2" width="12" height="12" transform="rotate(45 30 8)" fill="${fill(1)}"/><rect x="6" y="20" width="12" height="12" transform="rotate(45 12 26)" fill="${fill(2)}"/><path d="M26 41 h8 v4 l-4 4 l-4 -4 Z" fill="rgba(255,255,255,.8)"/></svg>`;
-    const dt = k => `<div class="tm"><i style="background:${esc(g[k].color)}"></i><b class="${!g.final && bat === k ? 'at' : ''}">${esc(g[k].short || g[k].name)}</b><span>${num(g.r[k])}</span></div>`;
+    const dt = k => `<div class="tm"><i style="background:${esc(g[k].color)}"></i><b class="${!g.final && bat === k ? 'at' : ''}">${em(g[k])}${esc(g[k].short || g[k].name)}</b><span>${num(g.r[k])}</span></div>`;
     return `<div class="sb dmd"><div class="dl">${dt('away')}${dt('home')}<div class="di">${g.final ? '경기 종료' : `<b>${num(g.inning, 1)}</b>회 <small>${g.half === 'top' ? '▲ 초' : '▼ 말'}</small>${extra}`}</div></div>
       <div class="dr">${g.final ? '<div class="fin2">경기<br>종료</div>' : `${big}<div class="sct">${dots(g.b, 3, 'B')}${dots(g.s, 2, 'S')}${dots(g.o, 2, 'O')}</div>`}</div>
       <div class="bt"><span>${g.final ? esc(`${g.away.short} ${g.r.away} : ${g.r.home} ${g.home.short}`) : who}</span>${talk}</div></div>`;
   }
   if (g.sty === 'slim') {
-    const st = k => `<div class="stm"><i style="background:${esc(g[k].color)}"></i><b class="${!g.final && bat === k ? 'at' : ''}">${esc(g[k].short || g[k].name)}</b><span>${num(g.r[k])}</span></div>`;
+    const st = k => `<div class="stm"><i style="background:${esc(g[k].color)}"></i><b class="${!g.final && bat === k ? 'at' : ''}">${em(g[k])}${esc(g[k].short || g[k].name)}</b><span>${num(g.r[k])}</span></div>`;
     return `<div class="sb slim">${st('away')}${st('home')}${g.final ? '<div class="sinn"><small>경기 종료</small></div>' : `<div class="sinn">${num(g.inning, 1)}<small>${g.half === 'top' ? '▲' : '▼'}</small></div><div class="bd">${svgB}</div><div class="sct">${dots(g.b, 3, 'B')}${dots(g.s, 2, 'S')}${dots(g.o, 2, 'O')}</div>`}</div>`;
   }
   if (g.sty === 'line') {
     const n = Math.max(num(g.innings, 9), g.line.away.length, g.line.home.length, num(g.inning, 1));
     let head = '<th style="width:24%"></th>'; for (let i = 1; i <= n; i++) head += `<th class="${!g.final && i === num(g.inning) ? 'cur' : ''}">${i}</th>`; head += '<th class="rr" style="width:9%">R</th>';
-    const row = k => { let h = `<td class="tn"><i style="background:${esc(g[k].color)}"></i><b class="${!g.final && bat === k ? 'at' : ''}">${esc(g[k].short || g[k].name)}</b></td>`; for (let i = 1; i <= n; i++) { const v = g.line[k][i - 1]; h += `<td class="${!g.final && i === num(g.inning) ? 'cur' : ''}">${v ?? ''}</td>`; } return h + `<td class="rr">${num(g.r[k])}</td>`; };
+    const row = k => { let h = `<td class="tn"><i style="background:${esc(g[k].color)}"></i><b class="${!g.final && bat === k ? 'at' : ''}">${em(g[k])}${esc(g[k].short || g[k].name)}</b></td>`; for (let i = 1; i <= n; i++) { const v = g.line[k][i - 1]; h += `<td class="${!g.final && i === num(g.inning) ? 'cur' : ''}">${v ?? ''}</td>`; } return h + `<td class="rr">${num(g.r[k])}</td>`; };
     return `<div class="sb ls"><table><tr>${head}</tr><tr>${row('away')}</tr><tr>${row('home')}</tr></table>
       <div class="side">${g.final ? '<div class="inn2"><small>경기<br>종료</small></div>' : `<div class="inn2">${num(g.inning, 1)}<small>${g.half === 'top' ? '▲ 초' : '▼ 말'}</small></div><div class="bd">${svgB}</div><div class="sct">${dots(g.b, 3, 'B')}${dots(g.s, 2, 'S')}${dots(g.o, 2, 'O')}</div>`}</div>
       <div class="bt"><span>${btxt}</span>${talk}</div></div>`;
@@ -940,8 +999,8 @@ function stripHtml(g, empty) {
 const COVERS = {end: '경기 종료', pause: '잠시 후 다시 시작', pre: '경기 전 대기'};
 function coverOf(g) { return g && g.cover && COVERS[g.cover.k] ? g.cover.k : ''; }
 function coverHtml(g, k) {
-  const sc = `<span><i style="background:${esc(g.away.color)}"></i>${esc(g.away.short || g.away.name)}</span><span>${num(g.r.away)} : ${num(g.r.home)}</span><span><i style="background:${esc(g.home.color)}"></i>${esc(g.home.short || g.home.name)}</span>`;
-  const vs = `<span><i style="background:${esc(g.away.color)}"></i>${esc(g.away.short || g.away.name)}</span><span>vs</span><span><i style="background:${esc(g.home.color)}"></i>${esc(g.home.short || g.home.name)}</span>`;
+  const sc = `<span>${em(g.away)}${esc(g.away.short || g.away.name)}</span><span>${num(g.r.away)} : ${num(g.r.home)}</span><span>${em(g.home)}${esc(g.home.short || g.home.name)}</span>`;
+  const vs = `<span>${em(g.away)}${esc(g.away.short || g.away.name)}</span><span>vs</span><span>${em(g.home)}${esc(g.home.short || g.home.name)}</span>`;
   if (k === 'end') return `<div class="ct1">경기 종료</div><div class="ct2">${sc}</div><div class="ct3">시청해 주셔서 고맙습니다</div>`;
   if (k === 'pause') return `<div class="ct1">잠시 후 다시 시작해요</div><div class="ct2">${sc}</div><div class="ct3">${num(g.inning, 1)}회${g.half === 'top' ? '초' : '말'} 진행 중</div>`;
   return `<div class="ct1">곧 경기가 시작돼요</div><div class="ct2">${vs}</div><div class="ct3">조금만 기다려 주세요</div>`;
@@ -1130,13 +1189,19 @@ function saveTeam() {
   clearTimeout(saveTeam.t); saveTeam.t = setTimeout(() => { if (Sync.mode === 'db') wTeam(team); }, 700);
 }
 function fillTeam() {
-  $('#tName').value = team.name; $('#tShort').value = team.short; $('#tColor').value = team.color; $('#tInn').value = String(team.innings); $('#tSty').value = team.sty;
+  $('#tName').value = team.name; $('#tShort').value = team.short; $('#tColor').value = team.color; $('#tInn').value = String(team.innings); $('#tSty').value = team.sty; drawTeamEmb();
   $('#tOpps').value = team.opps.join(', '); $('#tSoopName').value = team.soopName; $('#tSoopUrl').value = team.soopUrl;
   renderPlayers();
   $('#tCode').value = KEY; $('#codeCard').style.display = isClaude() ? 'none' : '';
   $('#shareNote').textContent = isClaude()
     ? '지금은 Claude 안에서 열려 있어서, 이 링크를 연 사람이 Claude에 로그인해 있고 이 페이지를 공유받았을 때만 같은 팀 정보와 점수를 봐요.'
     : '이 링크를 받은 학부모는 회원가입 없이 같은 팀 정보로 바로 중계해요. 팀 정보를 고친 뒤에는 링크를 다시 보내 주세요.';
+}
+function drawTeamEmb() {
+  const el = $('#tEmb'); if (!el) return;
+  el.innerHTML = `${em({short: team.short || team.name || '우', color: team.color, logo: team.logo})}<button id="tEmbAdd">${team.logo ? '엠블럼 바꾸기' : '엠블럼 사진 넣기'}</button>${team.logo ? '<button id="tEmbDel">빼기</button>' : ''}`;
+  $('#tEmbAdd').onclick = async () => { const v = await askEmblem(); if (v) { team.logo = v; saveTeam(); drawTeamEmb(); toast('다음 경기부터 점수판에 나와요'); } };
+  const dl = $('#tEmbDel'); if (dl) dl.onclick = () => { team.logo = ''; saveTeam(); drawTeamEmb(); };
 }
 function renderPlayers() {
   $('#plList').innerHTML = team.players.length ? team.players.map((p, i) => `<div class="pl" data-i="${i}">
@@ -1193,7 +1258,10 @@ function renderNewGame() {
     ${live && live.final ? `<div class="card" style="margin-bottom:12px"><b>지난 경기는 끝났어요</b><p class="small mute" style="margin:4px 0 0">${esc(live.away.name)} ${num(live.r.away)} : ${num(live.r.home)} ${esc(live.home.name)}</p></div>` : ''}
     <label for="ngOpp">상대팀 이름</label><input id="ngOpp" maxlength="30" value="${esc(d.opp || '')}" autocomplete="off">
     ${team.opps.length ? `<div class="row" style="margin-top:8px">${team.opps.map(o => `<button data-opp="${esc(o)}" style="flex:none;min-height:40px">${esc(o)}</button>`).join('')}</div>` : ''}
+    <button id="ngPick" style="width:100%;margin-top:8px">전국 초등 야구팀에서 고르기</button>
     <label for="ngOppShort">상대팀 줄임 이름 (점수판용, 3~4글자)</label><input id="ngOppShort" maxlength="5" value="${esc(d.oppShort || '')}" autocomplete="off">
+    <label>상대팀 엠블럼</label>
+    <div class="embrow" id="ngEmb"></div>
     <label>우리팀은</label>
     <div class="row"><label class="check"><input type="radio" name="ngTop" value="1" ${d.top !== '0' ? 'checked' : ''}> 선공 (초 공격)</label><label class="check"><input type="radio" name="ngTop" value="0" ${d.top === '0' ? 'checked' : ''}> 후공 (말 공격)</label></div>
     <label for="ngPlace">장소</label><input id="ngPlace" maxlength="40" value="${esc(d.place || '')}" autocomplete="off">
@@ -1203,10 +1271,23 @@ function renderNewGame() {
     <button class="primary" id="ngStart" style="width:100%;margin-top:18px;min-height:58px;font-size:18px">경기 시작</button>`;
   const saveDraft = () => LS.set('yb.ngdraft', {opp: $('#ngOpp').value, oppShort: $('#ngOppShort').value, top: (document.querySelector('[name=ngTop]:checked') || {}).value, place: $('#ngPlace').value, inn: $('#ngInn').value});
   $('#ngBody').oninput = saveDraft; $('#ngBody').onchange = saveDraft;
-  $$('[data-opp]').forEach(b => b.onclick = () => { $('#ngOpp').value = b.dataset.opp; saveDraft(); });
+  $$('[data-opp]').forEach(b => b.onclick = () => { $('#ngOpp').value = b.dataset.opp; fromLib(); saveDraft(); });
+  // 상대팀 엠블럼: 저장해 둔 팀이면 자동으로 불러와요
+  let oppLogo = okLogo(d.oppLogo), oppColor = /^#[0-9a-f]{6}$/i.test(d.oppColor || '') ? d.oppColor : '';
+  const drawEmb = () => { $('#ngEmb').innerHTML = `${em({short: $('#ngOppShort').value || $('#ngOpp').value || '상', color: oppColor || '#8a8f98', logo: oppLogo})}<button id="ngEmbAdd">${oppLogo ? '엠블럼 바꾸기' : '엠블럼 사진 넣기'}</button>${oppLogo ? '<button id="ngEmbDel">빼기</button>' : ''}<span class="small mute">${oppLogo ? '' : '없으면 첫 글자로 나와요'}</span>`;
+    $('#ngEmbAdd').onclick = async () => { const v = await askEmblem(); if (v) { oppLogo = v; saveDraft2(); drawEmb(); } };
+    const del = $('#ngEmbDel'); if (del) del.onclick = () => { oppLogo = ''; saveDraft2(); drawEmb(); }; };
+  const saveDraft2 = () => { saveDraft(); const x = LS.get('yb.ngdraft', {}); x.oppLogo = oppLogo; x.oppColor = oppColor; LS.set('yb.ngdraft', x); };
+  function fromLib() { const l = libGet($('#ngOpp').value); if (l) { oppLogo = l.logo || ''; oppColor = l.color || ''; if (l.short) $('#ngOppShort').value = l.short; } drawEmb(); }
+  $('#ngOpp').addEventListener('change', fromLib); $('#ngOppShort').addEventListener('input', drawEmb);
+  $('#ngBody').oninput = saveDraft2; $('#ngBody').onchange = saveDraft2;
+  $('#ngPick').onclick = () => pickSchool(t => { $('#ngOpp').value = t.name; $('#ngOppShort').value = t.short || t.name.slice(0, 5); oppLogo = t.logo || ''; oppColor = t.color || ''; saveDraft2(); drawEmb(); });
+  drawEmb();
   $('#ngStart').onclick = () => {
     const lineup = $$('[data-lu]').filter(c => c.checked).map(c => { const p = team.players[num(c.dataset.lu)]; return {no: p.no, name: p.hide ? '' : p.name}; });
-    const g = makeGame({ourName: team.name, ourShort: team.short, ourColor: team.color, oppName: $('#ngOpp').value.trim(), oppShort: $('#ngOppShort').value.trim(),
+    const oppName = $('#ngOpp').value.trim(), oppShort = $('#ngOppShort').value.trim(), dd = LS.get('yb.ngdraft', {});
+    if (oppName && (okLogo(dd.oppLogo) || libGet(oppName))) libPut({name: oppName, short: oppShort, logo: okLogo(dd.oppLogo), color: dd.oppColor || ''});
+    const g = makeGame({ourName: team.name, ourShort: team.short, ourColor: team.color, ourLogo: team.logo, oppLogo: okLogo(dd.oppLogo), oppColor: dd.oppColor || '', oppName, oppShort,
       weTop: (document.querySelector('[name=ngTop]:checked') || {}).value !== '0', place: $('#ngPlace').value.trim(), innings: num($('#ngInn').value, 9), lineup, sty: team.sty});
     live = g; hist = []; stamp(live); publish(live); LS.set('yb.ngdraft', {}); go('control');
   };
