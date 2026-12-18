@@ -209,6 +209,13 @@ a{color:var(--clay)}
 .lurow{display:grid;grid-template-columns:2.4em 1fr 6.2em 2.4em;gap:6px;align-items:center;margin:6px 0}
 .lurow b{text-align:center}.lurow select{min-height:44px;padding:4px 6px}.lurow button{min-height:44px;padding:0}
 .lurow.cur{background:rgba(255,209,102,.18);border-radius:10px}
+.lurow.mv{grid-template-columns:2em 1fr 4.6em 2.4em 2.4em}
+.lurow.warn select[data-lup]{box-shadow:inset 0 0 0 2px #d9480f}
+.howrow{display:flex;gap:8px;align-items:center;margin:-2px 0 8px 2.4em;font-size:14px}.howrow select{min-height:38px;padding:2px 6px;width:auto}
+.mglist .card{margin-top:10px}.mglist .row{margin-top:8px}.mglist button{min-height:42px}
+.bench{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.bench span{background:var(--line);border-radius:999px;padding:4px 10px;font-size:14px}
+.pcrow{display:flex;gap:8px;align-items:center;margin-top:8px}.pcrow b{font-size:22px}.pcrow button{min-height:44px;flex:none;padding:6px 14px}
+.recbox p{margin:4px 0;font-size:14px}
 .em.img{background:#fff}.em img{width:100%;height:100%;object-fit:contain;display:block}
 #coverCard .em{width:1.1em;height:1.1em}
 .tpick{display:flex;align-items:center;gap:10px;width:100%;text-align:start;min-height:48px;margin:4px 0}
@@ -292,6 +299,7 @@ body.coverpage #coverCard{display:flex}
     <div class="homebtns">
       <button class="primary" data-go="mode">오늘 중계 시작 <span>방식 고르고 안내 따라 하기</span></button>
       <button class="turfbtn" data-go="control">점수 조작 화면 <span>경기 중 점수 누르기</span></button>
+      <button data-go="newgame">경기 준비 <span>상대팀, 스타팅 라인업 미리 넣기</span></button>
       <button data-go="practice">집에서 연습하기 <span>방송 없이 버튼만 연습</span></button>
       <button data-go="team">팀 설정 <span>팀 이름, 선수 명단</span></button>
     </div>
@@ -373,7 +381,7 @@ body.coverpage #coverCard{display:flex}
 
 <!-- NEW GAME -->
 <section class="view" id="v-newgame">
-  <div class="top"><div class="wrap"><button data-go="home" aria-label="홈으로">←</button><h2>오늘 경기 만들기</h2></div></div>
+  <div class="top"><div class="wrap"><button data-go="home" aria-label="홈으로">←</button><h2>경기 준비</h2></div></div>
   <div class="wrap" id="ngBody"></div>
 </section>
 
@@ -470,13 +478,18 @@ const pLabel = p => `${p.no ? '#' + p.no + ' ' : ''}${p.name || '(이름 없음)
 const onAir = p => p ? {no: p.no, name: p.hide ? '' : p.name} : null;
 const tagOf = p => p ? [p.no ? '#' + p.no : '', p.name || ''].filter(Boolean).join(' ') : '';
 function findP(e) { if (!e) return -1; return team.players.findIndex(p => p.no === e.no && (p.name === e.name || (p.hide && !e.name))); }
-function blankTeam() { return {name: '', short: '', color: '#13553a', innings: 9, players: [], opps: [], soopName: '', soopUrl: '', code: rid(10), sty: 'dia', logo: '', lib: [], rosterT: 0, lastLu: [], lastPit: '', t: 0}; }
+const POS_S = {'투수': '투', '포수': '포', '1루수': '1루', '2루수': '2루', '3루수': '3루', '유격수': '유', '좌익수': '좌', '중견수': '중', '우익수': '우', '지명타자': '지명'};
+const posS = v => POS_S[v] || v || '';
+const HOWS = ['선발', '대타', '대주자', '수비교체'];
+const pin = x => ({no: String((x && x.no) || '').replace(/[^0-9]/g, '').slice(0, 3), name: String((x && x.name) || '').slice(0, 20)});
+const sameP = (a, b) => !!(a && b) && a.no === b.no && (a.name === b.name || (!!a.no && (!a.name || !b.name)));
+function blankTeam() { return {name: '', short: '', color: '#13553a', innings: 9, players: [], opps: [], soopName: '', soopUrl: '', code: rid(10), sty: 'dia', logo: '', lib: [], rosterT: 0, lastLu: [], lastPit: '', pcOn: false, t: 0}; }
 function cleanTeam(t) {
   const b = blankTeam(); if (!t || typeof t !== 'object') return b;
   return {name: String(t.name || '').slice(0, 40), short: String(t.short || '').slice(0, 5), color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : b.color,
     innings: [4,5,6,7,9].includes(num(t.innings)) ? num(t.innings) : 9,
     players: Array.isArray(t.players) ? t.players.slice(0, 60).map(cleanP) : [], rosterT: num(t.rosterT),
-    lastLu: Array.isArray(t.lastLu) ? t.lastLu.slice(0, 15).map(x => ({k: String((x && x.k) || '').slice(0, 30), pos: POS.includes(x && x.pos) ? x.pos : ''})) : [], lastPit: String(t.lastPit || '').slice(0, 30),
+    lastLu: Array.isArray(t.lastLu) ? t.lastLu.slice(0, 15).map(x => ({k: String((x && x.k) || '').slice(0, 30), pos: POS.includes(x && x.pos) ? x.pos : ''})) : [], lastPit: String(t.lastPit || '').slice(0, 30), pcOn: !!t.pcOn,
     opps: Array.isArray(t.opps) ? t.opps.map(x => String(x).slice(0, 30)).slice(0, 20) : [],
     soopName: String(t.soopName || '').slice(0, 60), soopUrl: String(t.soopUrl || '').slice(0, 200), code: /^[a-z0-9]{6,16}$/.test(t.code) ? t.code : b.code, sty: STYS[t.sty] ? t.sty : 'dia', logo: okLogo(t.logo), lib: Array.isArray(t.lib) ? t.lib.slice(0, 60).map(cleanLib).filter(Boolean) : [], t: num(t.t)};
 }
@@ -511,6 +524,42 @@ function newer(a, b) {
 }
 seeV(live);
 let records = LS.get('yb.records', []);
+
+/* ---------- 경기 데이터 (선수 명단과 따로, 이 기기에 저장) ---------- */
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const nPc = v => v === null || v === undefined || v === '' ? null : Math.max(0, num(v));
+function cleanRec(r) {
+  r = r && typeof r === 'object' ? r : {};
+  const e = x => ({...pin(x), pos: POS.includes(x && x.pos) ? x.pos : '', inn: Math.max(1, num(x && x.inn, 1)), how: HOWS.includes(x && x.how) ? x.how : '선발'});
+  return {
+    slots: (Array.isArray(r.slots) ? r.slots : []).slice(0, 15).map(sl => (Array.isArray(sl) ? sl : []).filter(x => x && (x.no || x.name)).slice(0, 12).map(e)),
+    pit: (Array.isArray(r.pit) ? r.pit : []).filter(x => x && (x.no || x.name)).slice(0, 15).map(x => ({...pin(x), from: Math.max(1, num(x.from, 1)), to: Math.max(0, num(x.to)), pc: nPc(x.pc)})),
+    subs: (Array.isArray(r.subs) ? r.subs : []).slice(-80).map(x => ({inn: Math.max(1, num(x && x.inn, 1)), half: x && x.half === 'bot' ? 'bot' : 'top', kind: String((x && x.kind) || '').slice(0, 12), slot: num(x && x.slot), out: x && x.out ? pin(x.out) : null, in: x && x.in ? pin(x.in) : null, pos: String((x && x.pos) || '').slice(0, 20)}))
+  };
+}
+function cleanMatch(m) {
+  if (!m || typeof m !== 'object' || !/^m[a-z0-9]{4,24}$/.test(m.id || '')) return null;
+  if (m.del) return {id: m.id, del: true, t: num(m.t)};
+  return {id: m.id, t: num(m.t), opp: String(m.opp || '').slice(0, 30), oppShort: String(m.oppShort || '').slice(0, 5), oppColor: /^#[0-9a-f]{6}$/i.test(m.oppColor || '') ? m.oppColor : '', oppLogo: okLogo(m.oppLogo),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(m.date || '') ? m.date : today(), weTop: m.weTop !== false, place: String(m.place || '').slice(0, 40), innings: [9, 7, 6, 5, 4].includes(num(m.innings)) ? num(m.innings) : 9,
+    lu: (Array.isArray(m.lu) ? m.lu : []).slice(0, 15).map(x => ({...pin(x), pos: POS.includes(x && x.pos) ? x.pos : ''})),
+    pit: m.pit && (m.pit.no || m.pit.name) ? pin(m.pit) : null, pcOn: !!m.pcOn,
+    liveId: String(m.liveId || '').slice(0, 30), rec: m.rec ? cleanRec(m.rec) : null, recT: num(m.recT),
+    score: m.score && typeof m.score === 'object' ? {us: num(m.score.us), them: num(m.score.them)} : null, final: !!m.final};
+}
+let matches = (Array.isArray(LS.get('yb.games', [])) ? LS.get('yb.games', []) : []).map(cleanMatch).filter(Boolean);
+const saveMatches = () => { matches = matches.slice(-60); LS.set('yb.games', matches); };
+const mGet = id => matches.find(m => m.id === id && !m.del);
+// 이 기기 명단의 진짜 이름으로 돌려놓기 (다른 폰에서 "이름 숨김" 선수는 이름 없이 와요)
+const fixName = x => { if (!x) return x; const i = findP(x); if (i >= 0) x.name = team.players[i].name; return x; };
+const hideName = x => { const i = findP(x); return i >= 0 && team.players[i].hide ? '' : x.name; };
+// 경기 중 기록을 경기 데이터에 옮겨 적어요
+function matchFromLive(g) {
+  if (!g || !g.mid || location.hash === '#board') return; const m = mGet(g.mid); if (!m) return;
+  if (m.liveId && m.liveId !== g.id && num(m.recT) > num(g.t)) return;
+  m.liveId = g.id; if (g.rec) m.rec = cleanRec(g.rec); m.recT = num(g.t); m.pcOn = !!g.pcOn;
+  m.score = {us: num(g.r[g.away.our ? 'away' : 'home']), them: num(g.r[g.away.our ? 'home' : 'away'])}; m.final = !!g.final; saveMatches();
+}
 
 /* ---------- game logic ---------- */
 function teamSide(name, short, color, our, logo) { return {name: name || (our ? '우리팀' : '상대팀'), short: (short || name || (our ? '우리' : '상대')).slice(0, 5), color, our, logo: okLogo(logo)}; }
@@ -554,11 +603,15 @@ const ACT = {
   b1: g => { g.bases[0] = g.bases[0] ? 0 : 1; }, b2: g => { g.bases[1] = g.bases[1] ? 0 : 1; }, b3: g => { g.bases[2] = g.bases[2] ? 0 : 1; },
   runUs: g => { addRun(g, ourKey(g)); }, runThem: g => { addRun(g, oppKey(g)); },
   next: g => { nextBatter(g); }, prev: g => { const k = idxKey(g); g[k] = Math.max(0, g[k] - 1); g.b = 0; g.s = 0; }, change: g => { changeSide(g); },
-  hide: g => { g.hidden = !g.hidden; }, talk: g => { g.talk = !g.talk; }
+  hide: g => { g.hidden = !g.hidden; }, talk: g => { g.talk = !g.talk; },
+  pcUp: g => { const lp = curPit(g); if (lp) lp.pc = num(lp.pc) + 1; }, pcDown: g => { const lp = curPit(g); if (lp) lp.pc = Math.max(0, num(lp.pc) - 1); }
 };
+const curPit = g => g && g.rec && g.rec.pit.length ? g.rec.pit[g.rec.pit.length - 1] : null;
+// 우리 수비 때 볼, 스트라이크, 파울, 아웃, 다음 타자를 누르면 투구 수를 1개씩 세요
+const PC_ACTS = ['ball', 'strike', 'foul', 'out', 'next'];
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const BUILD = '20261218q';
+const BUILD = '20261218r';
 const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
@@ -591,7 +644,7 @@ const wTeam = writer('team/main', t => ({team: t}));
 const recWriters = {};
 let bc = null; try { bc = new BroadcastChannel('ybcast'); bc.onmessage = e => onRemoteLive(e.data); } catch (e) {}
 function publish(g) {
-  LS.set('yb.live', g);
+  LS.set('yb.live', g); matchFromLive(g);
   if (bc) try { bc.postMessage(g); } catch (e) {}
   if (Sync.mode === 'db') wLive(g);
   if (Sync.mode === 'mq' && Sync.mq) try { Sync.mq.publish(Sync.topic, JSON.stringify(g), {retain: true, qos: 1}); Sync.lastPub = Date.now(); } catch (e) {}
@@ -604,6 +657,7 @@ function validGame(g) {
   g.lineup = g.lineup.slice(0, 15).map(x => ({no: String((x && x.no) || '').slice(0, 3), name: String((x && x.name) || '').slice(0, 20), pos: POS.includes(x && x.pos) ? x.pos : ''}));
   g.pit = g.pit && typeof g.pit === 'object' && (g.pit.no || g.pit.name) ? {no: String(g.pit.no || '').slice(0, 3), name: String(g.pit.name || '').slice(0, 20)} : null;
   ['inning', 'b', 's', 'o', 'ourIdx', 'oppIdx', 'innings'].forEach(k => g[k] = num(g[k], k === 'inning' ? 1 : 0));
+  g.mid = String(g.mid || '').slice(0, 30); g.pcOn = !!g.pcOn; if (g.rec) g.rec = cleanRec(g.rec);
   return true;
 }
 function onRemoteLive(g, fromNet) {
@@ -619,7 +673,7 @@ function onRemoteLive(g, fromNet) {
     }
   }
   const other = !!(g.by && g.by !== DEV && (!live || num(g.v) !== num(live.v) || g.id !== live.id));
-  live = clone(g); seeV(live); LS.set('yb.live', live);
+  live = clone(g); seeV(live); LS.set('yb.live', live); matchFromLive(live);
   if (other && route === 'control') { hist = []; if (Date.now() - lastOther > 6000) toast('다른 폰에서 바꾼 점수를 받았어요'); lastOther = Date.now(); }
   if (route === 'newgame' && WANT_CTL && !live.final) { go('control'); return; }
   renderLiveViews();
@@ -665,11 +719,11 @@ function connectMq() {
     if (Sync.mq) { const old = Sync.mq; Sync.mq = null; try { old.end(true); } catch (e) {} }
     const c = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {reconnectPeriod: 3000, connectTimeout: 10000, keepalive: 20, clean: true});
     Sync.mq = c; Sync.downSince = Date.now();
-    c.on('connect', () => { if (Sync.mq !== c) return; Sync.downSince = 0; setChip('ok', '연결됨'); c.subscribe(Sync.topic, {qos: 1}); c.subscribe(rtcBase() + '/#', {qos: 0}); c.subscribe(batTopic(), {qos: 0}); if (route !== 'board') c.subscribe(rosterTopic(), {qos: 1}); if (route === 'board' && !COVER_PAGE) { batStart(); batPub(); rtcSend('toCtl', {k: 'hello'}); } if (Mic.on) micOffer(); if (route === 'control' && live && !live.final && !isPractice()) setTimeout(() => { if (Sync.mq === c && c.connected && route === 'control' && live && !live.final && !isPractice()) publish(live); }, 2500); });
+    c.on('connect', () => { if (Sync.mq !== c) return; Sync.downSince = 0; setChip('ok', '연결됨'); c.subscribe(Sync.topic, {qos: 1}); c.subscribe(rtcBase() + '/#', {qos: 0}); c.subscribe(batTopic(), {qos: 0}); if (route !== 'board') { c.subscribe(rosterTopic(), {qos: 1}); c.subscribe(gamesTopic(), {qos: 1}); if (matches.length) setTimeout(() => pushGames(true), 3000); } if (route === 'board' && !COVER_PAGE) { batStart(); batPub(); rtcSend('toCtl', {k: 'hello'}); } if (Mic.on) micOffer(); if (route === 'control' && live && !live.final && !isPractice()) setTimeout(() => { if (Sync.mq === c && c.connected && route === 'control' && live && !live.final && !isPractice()) publish(live); }, 2500); });
     c.on('reconnect', () => { if (Sync.mq === c) setChip('loc', '다시 연결 중'); });
     c.on('offline', () => { if (Sync.mq !== c) return; if (!Sync.downSince) Sync.downSince = Date.now(); setChip('err', '연결 끊김'); });
     c.on('close', () => { if (Sync.mq === c && !Sync.downSince) Sync.downSince = Date.now(); });
-    c.on('message', (tp, buf) => { if (Sync.mq !== c) return; let g = null; try { g = JSON.parse(String(buf)); } catch (e) { return; } if (tp === batTopic()) { if (!(route === 'board' && (batMine || COVER_PAGE))) applyBat(g); return; } if (tp === rosterTopic()) { if (route !== 'board') applyRoster(g); return; } if (tp !== Sync.topic) { onRtc(tp, g); return; } Sync.lastRx = Date.now(); Sync.everRx = true; onRemoteLive(g, true); updMeta(); });
+    c.on('message', (tp, buf) => { if (Sync.mq !== c) return; let g = null; try { g = JSON.parse(String(buf)); } catch (e) { return; } if (tp === batTopic()) { if (!(route === 'board' && (batMine || COVER_PAGE))) applyBat(g); return; } if (tp === rosterTopic()) { if (route !== 'board') applyRoster(g); return; } if (tp === gamesTopic()) { if (route !== 'board') applyGames(g); return; } if (tp !== Sync.topic) { onRtc(tp, g); return; } Sync.lastRx = Date.now(); Sync.everRx = true; onRemoteLive(g, true); updMeta(); });
   } catch (e) { setChip('err', '서버 연결 실패'); }
 }
 function mqTick() {
@@ -954,6 +1008,7 @@ function show() {
   let r = (location.hash || '#home').slice(1);
   if (!VIEWS.includes(r)) r = 'home';
   if (r === 'control' && (!live || live.final) && !hist.length) r = live && live.final ? 'control' : 'newgame';
+  if (r === 'newgame' && route !== 'newgame') mEdit = '';
   route = r;
   document.body.classList.toggle('boardmode', r === 'board');
   document.body.classList.toggle('coverpage', r === 'board' && COVER_PAGE);
@@ -1309,6 +1364,30 @@ $('#plShare').onclick = () => {
   team.rosterT = Date.now(); saveTeam();
   try { Sync.mq.publish(rosterTopic(), JSON.stringify({t: team.rosterT, by: DEV, players: team.players.map(p => ({no: p.no, name: p.hide ? '' : p.name, hide: p.hide, gr: p.gr}))}), {retain: true, qos: 1}); toast('명단을 보냈어요. 다른 조작폰에서 앱을 열면 받아요'); } catch (e) { toast('보내지 못했어요'); }
 };
+// 경기 데이터도 같은 팀 코드를 쓰는 조작폰끼리 저절로 나눠요 (이름 숨김 선수는 등번호만, 엠블럼 사진은 빼고)
+const gamesTopic = () => 'ybcast/v1/' + KEY + '/games';
+function gamesOut() {
+  return matches.slice(-30).map(m => m.del ? m : {...m, oppLogo: '', lu: m.lu.map(x => ({...x, name: hideName(x)})), pit: m.pit ? {...m.pit, name: hideName(m.pit)} : null});
+}
+function pushGames(now) {
+  clearTimeout(pushGames.t);
+  pushGames.t = setTimeout(() => { if (Sync.mode === 'mq' && Sync.mq && Sync.mq.connected) try { Sync.mq.publish(gamesTopic(), JSON.stringify({by: DEV, t: Date.now(), games: gamesOut()}), {retain: true, qos: 1}); } catch (e) {} }, now ? 0 : 900);
+}
+function applyGames(msg) {
+  if (!msg || msg.by === DEV || !Array.isArray(msg.games)) return;
+  let ch = false;
+  msg.games.slice(0, 60).map(cleanMatch).filter(Boolean).forEach(r => {
+    if (!r.del) { r.lu.forEach(fixName); fixName(r.pit); if (!r.oppLogo) { const l = libGet(r.opp); if (l) r.oppLogo = l.logo || ''; } }
+    const i = matches.findIndex(m => m.id === r.id);
+    if (i < 0) { matches.push(r); ch = true; return; }
+    const m = matches[i];
+    if (r.del || m.del) { if (r.t > m.t) { matches[i] = r; ch = true; } return; }
+    if (r.t > m.t) { matches[i] = {...r, oppLogo: r.oppLogo || m.oppLogo, liveId: m.liveId, rec: m.rec, recT: m.recT, score: m.score, final: m.final}; ch = true; }
+    const t = matches[i];
+    if (r.recT > num(t.recT)) { Object.assign(t, {liveId: r.liveId, rec: r.rec, recT: r.recT, score: r.score, final: r.final}); ch = true; }
+  });
+  if (ch) { saveMatches(); if (route === 'newgame') renderNewGame(); }
+}
 function applyRoster(m) {
   if (!m || !Array.isArray(m.players) || num(m.t) <= num(team.rosterT) || m.by === DEV) return;
   const old = team.players;
@@ -1343,74 +1422,157 @@ $('#codeQr').onclick = async () => {
 $('#qrBoardTeam').onclick = showBoardQR;
 $('#copyTeamLink').onclick = () => { const u = teamLink(); if (!u) { toast('링크가 아직 없어요'); return; } copyText(u, '팀 링크'); };
 
-/* ---------- new game ---------- */
+/* ---------- 경기 준비 ---------- */
+let mEdit = '';
+function newMatch() {
+  const last = matches.filter(m => !m.del && m.lu.some(x => x.no || x.name)).sort((x, y) => y.t - x.t)[0];
+  let lu = last ? clone(last.lu) : team.lastLu.map(x => { const [no, ...nm] = String(x.k).split('|'); return {no, name: nm.join('|'), pos: x.pos}; });
+  lu = lu.filter(x => findP(x) >= 0 || !(x.no || x.name)).map(x => ({...pin(x), pos: x.pos}));
+  if (!lu.some(x => x.no || x.name)) lu = team.players.slice(0, 9).map(p => ({no: p.no, name: p.name, pos: ''}));
+  while (lu.length < 9) lu.push({no: '', name: '', pos: ''});
+  const pit = last && last.pit && findP(last.pit) >= 0 ? clone(last.pit) : (() => { const x = lu.find(x => x.pos === '투수' && (x.no || x.name)); return x ? pin(x) : null; })();
+  const m = cleanMatch({id: 'm' + Date.now().toString(36) + rid(3), t: Date.now(), date: today(), weTop: true, innings: team.innings, lu, pit, pcOn: team.pcOn});
+  matches.push(m); saveMatches(); pushGames(); return m;
+}
+function mStatus(m) {
+  if (live && live.mid === m.id && !live.final) return '중계 중';
+  if (m.final && m.score) return `끝남 ${m.score.us} : ${m.score.them}`;
+  if (m.rec && m.liveId) return '중계함';
+  return '준비 중';
+}
 function renderNewGame() {
-  const d = LS.get('yb.ngdraft', {});
-    $('#ngBody').innerHTML = `
-    ${!team.name ? '<div class="notice">팀 이름과 선수 명단을 먼저 넣으면 점수판에 이름이 나와요. <button data-go="team">팀 설정</button></div>' : ''}
-    ${live && live.final ? `<div class="card" style="margin-bottom:12px"><b>지난 경기는 끝났어요</b><p class="small mute" style="margin:4px 0 0">${esc(live.away.name)} ${num(live.r.away)} : ${num(live.r.home)} ${esc(live.home.name)}</p></div>` : ''}
-    <label for="ngOpp">상대팀 이름</label><input id="ngOpp" maxlength="30" value="${esc(d.opp || '')}" autocomplete="off">
+  const m = mEdit ? mGet(mEdit) : null;
+  if (!m) { mEdit = ''; renderMatchList(); } else renderMatchEdit(m);
+}
+function renderMatchList() {
+  const list = matches.filter(m => !m.del).sort((x, y) => (y.date > x.date ? 1 : y.date < x.date ? -1 : y.t - x.t));
+  $('#ngBody').innerHTML = `
+    ${!team.players.length ? '<div class="notice">선수 명단을 먼저 넣으면 라인업에서 고를 수 있어요. <button data-go="team">팀 설정</button></div>' : ''}
+    ${live && !live.final ? `<div class="notice">지금 중계 중: ${esc(live.away.short)} ${num(live.r.away)} : ${num(live.r.home)} ${esc(live.home.short)} <button data-go="control">점수 조작</button></div>` : ''}
+    <button class="primary" id="mgNew" style="width:100%;min-height:58px;font-size:18px">새 경기 만들기</button>
+    <div class="mglist">${list.length ? list.map(x => `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(x.date)} · ${esc(x.opp || '상대팀 미정')}</b><span class="small mute">${esc(mStatus(x))}</span></div>
+      <p class="small mute" style="margin:4px 0 0">우리팀 ${x.weTop ? '선공' : '후공'} · 타순 ${x.lu.filter(y => y.no || y.name).length}명${x.pit ? ' · 선발 투수 ' + esc(tagOf(fixName({...x.pit}))) : ''}</p>
+      <div class="row"><button data-mopen="${esc(x.id)}">열기</button><button class="${live && live.mid === x.id && !live.final ? 'turfbtn' : ''}" data-mstart="${esc(x.id)}">${live && live.mid === x.id && !live.final ? '이어서 중계' : '이 경기로 중계 시작'}</button></div></div>`).join('')
+      : '<p class="small mute" style="margin-top:14px">아직 만든 경기가 없어요. 새 경기를 만들면 상대팀과 라인업을 미리 넣어 둘 수 있어요.</p>'}</div>`;
+  $('#mgNew').onclick = () => { const x = newMatch(); mEdit = x.id; renderNewGame(); window.scrollTo(0, 0); };
+  $$('[data-mopen]').forEach(b => b.onclick = () => { mEdit = b.dataset.mopen; renderNewGame(); window.scrollTo(0, 0); });
+  $$('[data-mstart]').forEach(b => b.onclick = () => { const x = mGet(b.dataset.mstart); if (x) startMatch(x); });
+}
+function recHtml(m) {
+  const r = m.rec; if (!r || !(r.slots.length || r.pit.length)) return '';
+  const nm = x => tagOf(fixName({...x})) || '(빈칸)';
+  const hl = h => h === 'bot' ? '말' : '초';
+  return `<h3 style="margin-top:20px">경기 기록</h3><div class="card recbox">
+    ${r.slots.map((sl, j) => `<p><b>${j + 1}번</b> ${sl.map(e => `${esc(nm(e))} <span class="mute">(${e.how === '선발' ? '선발' : e.inn + '회 ' + esc(e.how)}${e.pos ? ', ' + esc(posS(e.pos)) : ''})</span>`).join(' → ')}</p>`).join('')}
+    ${r.pit.length ? `<p style="margin-top:10px"><b>투수</b></p>${r.pit.map((x, i) => `<p>${i + 1}. ${esc(nm(x))} <span class="mute">${x.from}회~${x.to ? x.to + '회' : '지금'}${x.pc !== null ? ' · ' + x.pc + '구' : ''}</span></p>`).join('')}` : ''}
+    ${r.subs.length ? `<p style="margin-top:10px"><b>교체 기록</b></p>${r.subs.map(x => `<p>${x.inn}회${hl(x.half)} ${esc(x.kind)}${x.slot ? ' (' + x.slot + '번)' : ''}: ${x.out ? esc(nm(x.out)) + ' → ' : ''}${x.in ? esc(nm(x.in)) : ''}${x.pos ? ' ' + esc(x.pos) : ''}</p>`).join('')}` : ''}
+  </div>`;
+}
+function renderMatchEdit(m) {
+  const pl = team.players;
+  $('#ngBody').innerHTML = `
+    <button id="mgBack" style="min-height:40px">← 경기 목록</button>
+    ${!pl.length ? '<div class="notice">선수 명단이 없어요. 팀 설정에서 명단을 넣으면 라인업에서 고를 수 있어요. <button data-go="team">팀 설정</button></div>' : ''}
+    <label for="ngOpp">상대팀 이름</label><input id="ngOpp" maxlength="30" value="${esc(m.opp)}" autocomplete="off">
     ${team.opps.length ? `<div class="row" style="margin-top:8px">${team.opps.map(o => `<button data-opp="${esc(o)}" style="flex:none;min-height:40px">${esc(o)}</button>`).join('')}</div>` : ''}
     <button id="ngPick" style="width:100%;margin-top:8px">전국 초등 야구팀에서 고르기</button>
-    <label for="ngOppShort">상대팀 줄임 이름 (점수판용, 3~4글자)</label><input id="ngOppShort" maxlength="5" value="${esc(d.oppShort || '')}" autocomplete="off">
-    <label>상대팀 엠블럼</label>
-    <div class="embrow" id="ngEmb"></div>
+    <label for="ngOppShort">상대팀 줄임 이름 (점수판용, 3~4글자)</label><input id="ngOppShort" maxlength="5" value="${esc(m.oppShort)}" autocomplete="off">
+    <label>상대팀 엠블럼</label><div class="embrow" id="ngEmb"></div>
+    <label for="mgDate">날짜</label><input id="mgDate" type="date" value="${esc(m.date)}">
     <label>우리팀은</label>
-    <div class="row"><label class="check"><input type="radio" name="ngTop" value="1" ${d.top !== '0' ? 'checked' : ''}> 선공 (초 공격)</label><label class="check"><input type="radio" name="ngTop" value="0" ${d.top === '0' ? 'checked' : ''}> 후공 (말 공격)</label></div>
-    <label for="ngPlace">장소</label><input id="ngPlace" maxlength="40" value="${esc(d.place || '')}" autocomplete="off">
-    <label for="ngInn">이닝 수</label><select id="ngInn">${[9, 7, 6, 5, 4].map(n => `<option value="${n}" ${num(d.inn, team.innings) === n ? 'selected' : ''}>${n}이닝</option>`).join('')}</select>
-    <label>오늘 선발 타순</label>
-    ${team.players.length ? `<p class="small mute" style="margin:0 0 6px">1번부터 선수와 수비 위치를 골라요. 우리 공격 때 점수판에 "1번 타자 · #44 이름"처럼 나와요.</p><div id="ngLu"></div>
-    <div class="row"><button id="ngLuAdd" style="min-height:40px">타순 한 칸 더</button><button id="ngLuFill" style="min-height:40px">명단 순서대로 9명</button></div>
-    <label for="ngPit">선발 투수 (우리 수비 때 점수판에 나와요)</label><select id="ngPit"></select>` : '<p class="small mute">선수 명단이 없으면 "1번 타자"처럼 타순만 나와요. <button data-go="team">명단 넣기</button></p>'}
-    <button class="primary" id="ngStart" style="width:100%;margin-top:18px;min-height:58px;font-size:18px">경기 시작</button>`;
-  // 선발 타순: 선수 고유값(등번호|이름)과 수비 위치
-  const byK = k => team.players.find(p => pKey(p) === k);
-  const firstNine = () => team.players.slice(0, 9).map(p => ({k: pKey(p), pos: ''}));
-  let lu = (Array.isArray(d.lu) ? d.lu : team.lastLu.length ? team.lastLu : firstNine()).map(x => ({k: byK(x.k) ? x.k : '', pos: POS.includes(x.pos) ? x.pos : ''}));
-  let pitK = byK(d.pit ?? team.lastPit) ? (d.pit ?? team.lastPit) : '';
-  if (!pitK) { const x = lu.find(x => x.pos === '투수' && x.k); if (x) pitK = x.k; }
-  let oppLogo = okLogo(d.oppLogo), oppColor = /^#[0-9a-f]{6}$/i.test(d.oppColor || '') ? d.oppColor : '';
-  const saveDraft = () => LS.set('yb.ngdraft', {opp: $('#ngOpp').value, oppShort: $('#ngOppShort').value, top: (document.querySelector('[name=ngTop]:checked') || {}).value, place: $('#ngPlace').value, inn: $('#ngInn').value, oppLogo, oppColor, lu, pit: pitK});
-  const pOpts = v => `<option value="">(빈칸)</option>${team.players.map(p => `<option value="${esc(pKey(p))}" ${pKey(p) === v ? 'selected' : ''}>${esc(pLabel(p))}</option>`).join('')}`;
-  const drawLu = () => {
-    const el = $('#ngLu'); if (!el) return;
-    el.innerHTML = lu.map((x, j) => `<div class="lurow"><b>${j + 1}</b><select data-luk="${j}" aria-label="${j + 1}번 타자">${pOpts(x.k)}</select><select data-lup="${j}" aria-label="${j + 1}번 수비">${POS.map(v => `<option value="${v}" ${v === x.pos ? 'selected' : ''}>${v || '수비'}</option>`).join('')}</select><button data-lud="${j}" aria-label="${j + 1}번 빼기">✕</button></div>`).join('');
-    $('#ngPit').innerHTML = pOpts(pitK);
-    $$('[data-luk]').forEach(e => e.onchange = () => { lu[num(e.dataset.luk)].k = e.value; saveDraft(); });
-    $$('[data-lup]').forEach(e => e.onchange = () => { const x = lu[num(e.dataset.lup)]; x.pos = e.value; if (x.pos === '투수' && x.k) { pitK = x.k; $('#ngPit').value = pitK; } saveDraft(); });
-    $$('[data-lud]').forEach(b => b.onclick = () => { lu.splice(num(b.dataset.lud), 1); drawLu(); saveDraft(); });
+    <div class="row"><label class="check"><input type="radio" name="ngTop" value="1" ${m.weTop ? 'checked' : ''}> 선공 (초 공격)</label><label class="check"><input type="radio" name="ngTop" value="0" ${!m.weTop ? 'checked' : ''}> 후공 (말 공격)</label></div>
+    <label for="ngPlace">장소</label><input id="ngPlace" maxlength="40" value="${esc(m.place)}" autocomplete="off">
+    <label for="ngInn">이닝 수</label><select id="ngInn">${[9, 7, 6, 5, 4].map(n => `<option value="${n}" ${m.innings === n ? 'selected' : ''}>${n}이닝</option>`).join('')}</select>
+    <label class="check"><input type="checkbox" id="mgPc" ${m.pcOn ? 'checked' : ''}> 투구 수 세기 <span class="small mute">(켜면 점수 조작 화면에 투구 수가 나와요)</span></label>
+    <h3 style="margin-top:20px">스타팅 라인업</h3>
+    <p class="small mute" style="margin:0 0 6px">타순 칸마다 선수와 수비 위치를 골라요. ↑↓로 타순을 바꿔요. 수비 위치를 "투"로 고른 선수가 선발 투수가 돼요.</p>
+    <div id="ngLu"></div><div id="luWarn"></div>
+    <div class="row"><button id="ngLuAdd" style="min-height:40px">타순 한 칸 더</button><button id="ngLuFill" style="min-height:40px">명단 순서대로 채우기</button></div>
+    <label for="ngPit">선발 투수 (우리 수비 때 점수판에 나와요)</label><select id="ngPit"></select>
+    <h3 style="margin-top:20px">벤치</h3><div id="mgBench"></div>
+    ${recHtml(m)}
+    <button class="primary" id="mgStart" style="width:100%;margin-top:18px;min-height:58px;font-size:18px">${live && live.mid === m.id && !live.final ? '이어서 중계' : '이 경기로 중계 시작'}</button>
+    <button id="mgDel" style="width:100%;margin-top:10px">이 경기 지우기</button>`;
+  const idxOf = x => (x && (x.no || x.name)) ? findP(x) : -1;
+  const lu = m.lu;
+  const save = () => { m.t = Date.now(); saveMatches(); pushGames(); };
+  const pOpts = (x, j) => {
+    const i0 = idxOf(x), used = new Map(); lu.forEach((y, k) => { if (k !== j) { const q = idxOf(y); if (q >= 0) used.set(q, k + 1); } });
+    return `<option value="">(빈칸)</option>${i0 < 0 && x && (x.no || x.name) ? `<option value="x" selected>${esc(tagOf(x))} (명단에 없음)</option>` : ''}${pl.map((p, i) => `<option value="${i}" ${i === i0 ? 'selected' : ''} ${used.has(i) ? 'disabled' : ''}>${esc(pLabel(p))}${used.has(i) ? ` (${used.get(i)}번)` : ''}</option>`).join('')}`;
   };
-  if (team.players.length) {
-    $('#ngLuAdd').onclick = () => { if (lu.length < 15) lu.push({k: '', pos: ''}); drawLu(); saveDraft(); };
-    $('#ngLuFill').onclick = () => { lu = firstNine(); drawLu(); saveDraft(); };
-    $('#ngPit').onchange = () => { pitK = $('#ngPit').value; saveDraft(); };
-    drawLu();
-  }
-  $('#ngBody').oninput = saveDraft; $('#ngBody').onchange = saveDraft;
-  $$('[data-opp]').forEach(b => b.onclick = () => { $('#ngOpp').value = b.dataset.opp; fromLib(); saveDraft(); });
-  // 상대팀 엠블럼: 저장해 둔 팀이면 자동으로 불러와요
-  const drawEmb = () => { $('#ngEmb').innerHTML = `${em({short: $('#ngOppShort').value || $('#ngOpp').value || '상', color: oppColor || '#8a8f98', logo: oppLogo})}<button id="ngEmbAdd">${oppLogo ? '엠블럼 바꾸기' : '엠블럼 사진 넣기'}</button>${oppLogo ? '<button id="ngEmbDel">빼기</button>' : ''}<span class="small mute">${oppLogo ? '' : '없으면 첫 글자로 나와요'}</span>`;
-    $('#ngEmbAdd').onclick = async () => { const v = await askEmblem(); if (v) { oppLogo = v; saveDraft2(); drawEmb(); } };
-    const del = $('#ngEmbDel'); if (del) del.onclick = () => { oppLogo = ''; saveDraft2(); drawEmb(); }; };
-  const saveDraft2 = saveDraft;
-  function fromLib() { const l = libGet($('#ngOpp').value); if (l) { oppLogo = l.logo || ''; oppColor = l.color || ''; if (l.short) $('#ngOppShort').value = l.short; } drawEmb(); }
+  const draw = () => {
+    const cnt = {}; lu.forEach((x, j) => { if (x.pos && (x.no || x.name)) (cnt[x.pos] ||= []).push(j + 1); });
+    const clash = Object.entries(cnt).filter(([, v]) => v.length > 1);
+    $('#ngLu').innerHTML = lu.map((x, j) => `<div class="lurow mv ${x.pos && cnt[x.pos] && cnt[x.pos].length > 1 ? 'warn' : ''}"><b>${j + 1}</b><select data-luk="${j}" aria-label="${j + 1}번 타자">${pOpts(x, j)}</select><select data-lup="${j}" aria-label="${j + 1}번 수비">${POS.map(v => `<option value="${v}" ${v === x.pos ? 'selected' : ''}>${v ? posS(v) : '수비'}</option>`).join('')}</select><button data-up="${j}" aria-label="${j + 1}번 위로" ${j ? '' : 'disabled'}>↑</button><button data-dn="${j}" aria-label="${j + 1}번 아래로" ${j < lu.length - 1 ? '' : 'disabled'}>↓</button></div>`).join('');
+    $('#luWarn').innerHTML = clash.length ? `<div class="notice">수비 위치가 겹쳐요: ${clash.map(([k, v]) => `${esc(posS(k))} (${v.join('번·')}번)`).join(', ')}</div>` : '';
+    const pi = idxOf(m.pit);
+    $('#ngPit').innerHTML = `<option value="">(없음)</option>${pi < 0 && m.pit ? `<option value="x" selected>${esc(tagOf(m.pit))}</option>` : ''}${pl.map((p, i) => `<option value="${i}" ${i === pi ? 'selected' : ''}>${esc(pLabel(p))}</option>`).join('')}`;
+    const inLu = new Set(lu.map(idxOf).filter(i => i >= 0)); if (pi >= 0) inLu.add(pi);
+    const bench = pl.filter((p, i) => !inLu.has(i));
+    $('#mgBench').innerHTML = pl.length ? (bench.length ? `<p class="small mute" style="margin:0">라인업에 없는 선수 ${bench.length}명</p><div class="bench">${bench.map(p => `<span>${esc(tagOf(p))}</span>`).join('')}</div>` : '<p class="small mute">명단의 모든 선수가 라인업에 있어요.</p>') : '';
+    $$('[data-luk]').forEach(e => e.onchange = () => {
+      const j = num(e.dataset.luk), v = e.value; if (v === 'x') return;
+      const p = v === '' ? null : pl[num(v)];
+      lu[j] = {...(p ? pin(p) : {no: '', name: ''}), pos: lu[j].pos};
+      if (p && lu[j].pos === '투수') m.pit = pin(p);
+      save(); draw();
+    });
+    $$('[data-lup]').forEach(e => e.onchange = () => { const j = num(e.dataset.lup); lu[j].pos = e.value; if (e.value === '투수' && (lu[j].no || lu[j].name)) m.pit = pin(lu[j]); save(); draw(); });
+    $$('[data-up]').forEach(b => b.onclick = () => { const j = num(b.dataset.up); if (j > 0) { [lu[j - 1], lu[j]] = [lu[j], lu[j - 1]]; save(); draw(); } });
+    $$('[data-dn]').forEach(b => b.onclick = () => { const j = num(b.dataset.dn); if (j < lu.length - 1) { [lu[j + 1], lu[j]] = [lu[j], lu[j + 1]]; save(); draw(); } });
+  };
+  draw();
+  $('#ngPit').onchange = () => { const v = $('#ngPit').value; if (v === 'x') return; m.pit = v === '' ? null : pin(pl[num(v)]); save(); draw(); };
+  $('#ngLuAdd').onclick = () => { if (lu.length < 15) { lu.push({no: '', name: '', pos: ''}); save(); draw(); } };
+  $('#ngLuFill').onclick = () => {
+    const have = new Set(lu.map(idxOf).filter(i => i >= 0)); const rest = pl.map((p, i) => i).filter(i => !have.has(i));
+    lu.forEach((x, j) => { if (!(x.no || x.name) && rest.length) lu[j] = {...pin(pl[rest.shift()]), pos: x.pos}; }); save(); draw();
+  };
+  const readTop = () => {
+    m.opp = $('#ngOpp').value.trim().slice(0, 30); m.oppShort = $('#ngOppShort').value.trim().slice(0, 5); m.place = $('#ngPlace').value.trim().slice(0, 40);
+    m.date = /^\d{4}-\d{2}-\d{2}$/.test($('#mgDate').value) ? $('#mgDate').value : m.date; m.innings = num($('#ngInn').value, 9);
+    m.weTop = (document.querySelector('[name=ngTop]:checked') || {}).value !== '0'; save();
+  };
+  ['#ngOpp', '#ngOppShort', '#ngPlace', '#mgDate', '#ngInn'].forEach(id => { $(id).addEventListener('change', readTop); $(id).addEventListener('input', () => { clearTimeout(readTop.t); readTop.t = setTimeout(readTop, 400); }); });
+  $$('[name=ngTop]').forEach(r => r.onchange = readTop);
+  $('#mgPc').onchange = () => {
+    m.pcOn = $('#mgPc').checked; team.pcOn = m.pcOn; saveTeam(); save();
+    if (live && live.mid === m.id && !live.final) { hist.push(clone(live)); live.pcOn = m.pcOn; const lp = curPit(live); if (lp && m.pcOn && lp.pc === null) lp.pc = 0; stamp(live); publish(live); }
+    toast(m.pcOn ? '투구 수를 세요' : '투구 수를 세지 않아요');
+  };
+  const drawEmb = () => { $('#ngEmb').innerHTML = `${em({short: m.oppShort || m.opp || '상', color: m.oppColor || '#8a8f98', logo: m.oppLogo})}<button id="ngEmbAdd">${m.oppLogo ? '엠블럼 바꾸기' : '엠블럼 사진 넣기'}</button>${m.oppLogo ? '<button id="ngEmbDel">빼기</button>' : ''}<span class="small mute">${m.oppLogo ? '' : '없으면 첫 글자로 나와요'}</span>`;
+    $('#ngEmbAdd').onclick = async () => { const v = await askEmblem(); if (v) { m.oppLogo = v; if (m.opp) libPut({name: m.opp, short: m.oppShort, logo: v, color: m.oppColor}); save(); drawEmb(); } };
+    const del = $('#ngEmbDel'); if (del) del.onclick = () => { m.oppLogo = ''; save(); drawEmb(); }; };
+  const fromLib = () => { readTop(); const l = libGet(m.opp); if (l) { m.oppLogo = l.logo || ''; m.oppColor = l.color || ''; if (l.short) { m.oppShort = l.short; $('#ngOppShort').value = l.short; } save(); } drawEmb(); };
   $('#ngOpp').addEventListener('change', fromLib); $('#ngOppShort').addEventListener('input', drawEmb);
-  $('#ngBody').oninput = saveDraft2; $('#ngBody').onchange = saveDraft2;
-  $('#ngPick').onclick = () => pickSchool(t => { $('#ngOpp').value = t.name; $('#ngOppShort').value = t.short || t.name.slice(0, 5); oppLogo = t.logo || ''; oppColor = t.color || ''; saveDraft2(); drawEmb(); });
+  $$('[data-opp]').forEach(b => b.onclick = () => { $('#ngOpp').value = b.dataset.opp; fromLib(); });
+  $('#ngPick').onclick = () => pickSchool(t => { $('#ngOpp').value = t.name; $('#ngOppShort').value = t.short || t.name.slice(0, 5); m.oppLogo = t.logo || ''; m.oppColor = t.color || ''; readTop(); drawEmb(); });
   drawEmb();
-  $('#ngStart').onclick = () => {
-    const picked = lu.filter(x => byK(x.k));
-    if (new Set(picked.map(x => x.k)).size !== picked.length) { toast('같은 선수가 타순에 두 번 들어 있어요'); return; }
-    const lineup = picked.map(x => ({...onAir(byK(x.k)), pos: x.pos}));
-    const pit = byK(pitK) ? onAir(byK(pitK)) : null;
-    if (team.players.length) { team.lastLu = lu.filter(x => x.k); team.lastPit = pitK; saveTeam(); }
-    const oppName = $('#ngOpp').value.trim(), oppShort = $('#ngOppShort').value.trim(), dd = LS.get('yb.ngdraft', {});
-    if (oppName && (okLogo(dd.oppLogo) || libGet(oppName))) libPut({name: oppName, short: oppShort, logo: okLogo(dd.oppLogo), color: dd.oppColor || ''});
-    const g = makeGame({ourName: team.name, ourShort: team.short, ourColor: team.color, ourLogo: team.logo, oppLogo: okLogo(dd.oppLogo), oppColor: dd.oppColor || '', oppName, oppShort,
-      weTop: (document.querySelector('[name=ngTop]:checked') || {}).value !== '0', place: $('#ngPlace').value.trim(), innings: num($('#ngInn').value, 9), lineup, pit, sty: team.sty});
-    live = g; hist = []; stamp(live); publish(live); LS.set('yb.ngdraft', {}); go('control');
+  $('#mgBack').onclick = () => { readTop(); mEdit = ''; renderNewGame(); window.scrollTo(0, 0); };
+  $('#mgStart').onclick = () => { readTop(); startMatch(m); };
+  $('#mgDel').onclick = () => {
+    if (!confirm(`${m.date} ${m.opp || '상대팀 미정'} 경기를 지울까요? 이 경기의 라인업과 교체 기록이 지워져요.`)) return;
+    const i = matches.findIndex(x => x.id === m.id); if (i >= 0) matches[i] = {id: m.id, del: true, t: Date.now()};
+    saveMatches(); pushGames(); mEdit = ''; renderNewGame(); toast('경기를 지웠어요');
   };
+}
+function startMatch(m) {
+  if (live && !live.final && live.mid === m.id) { go('control'); return; }
+  const filled = m.lu.filter(x => x.no || x.name);
+  const keys = filled.map(x => x.no + '|' + x.name); if (new Set(keys).size !== keys.length) { toast('같은 선수가 타순에 두 번 들어 있어요'); return; }
+  if (live && !live.final && !confirm(`지금 중계 중인 경기(${live.away.short} ${num(live.r.away)} : ${num(live.r.home)} ${live.home.short})가 있어요. 그 경기를 두고 이 경기로 바꿀까요?`)) return;
+  if (m.rec && m.liveId && !confirm('이 경기는 이미 중계한 기록이 있어요. 처음부터 다시 중계하면 점수와 교체·투수 기록이 새로 시작돼요. 다시 시작할까요?')) return;
+  const res = x => { const i = findP(x); return i >= 0 ? onAir(team.players[i]) : pin(x); };
+  const lineup = filled.map(x => ({...res(x), pos: x.pos}));
+  const pit = m.pit ? res(m.pit) : null;
+  if (m.opp && m.oppLogo) libPut({name: m.opp, short: m.oppShort, logo: m.oppLogo, color: m.oppColor});
+  const l = libGet(m.opp) || {};
+  const g = makeGame({ourName: team.name, ourShort: team.short, ourColor: team.color, ourLogo: team.logo, oppLogo: m.oppLogo || l.logo || '', oppColor: m.oppColor || l.color || '', oppName: m.opp, oppShort: m.oppShort,
+    weTop: m.weTop, place: m.place, innings: m.innings, lineup, pit, sty: team.sty});
+  g.mid = m.id; g.pcOn = !!m.pcOn;
+  g.rec = {slots: lineup.map(x => [{...pin(x), pos: x.pos, inn: 1, how: '선발'}]), pit: pit ? [{...pin(pit), from: 1, to: 0, pc: m.pcOn ? 0 : null}] : [], subs: []};
+  m.liveId = g.id; m.rec = null; m.recT = 0; m.final = false; m.score = null;
+  live = g; hist = []; stamp(live); publish(live); pushGames(); go('control');
 }
 
 /* ---------- control ---------- */
@@ -1427,7 +1589,7 @@ function renderControl() {
   $('#cTitle').textContent = isPractice() ? '연습 모드' : '점수 조작';
   $('#syncChip').style.display = isPractice() ? 'none' : '';
   const body = $('#ctlBody');
-  if (!g) { body.innerHTML = `<p>아직 오늘 경기가 없어요.</p><button class="primary" data-go="newgame" style="width:100%">오늘 경기 만들기</button>`; $('#dock').style.display = 'none'; return; }
+  if (!g) { body.innerHTML = `<p>아직 오늘 경기가 없어요.</p><button class="primary" data-go="newgame" style="width:100%">경기 준비에서 경기 고르기</button>`; $('#dock').style.display = 'none'; return; }
   $('#dock').style.display = '';
   const bb = batter(g), bat = side(g);
   const pit = g.pit && (g.pit.no || g.pit.name) ? g.pit : null;
@@ -1446,6 +1608,7 @@ function renderControl() {
     ${isPractice() ? '' : `<button id="styBtn" style="width:100%;margin-top:8px;min-height:40px">점수판 모양 바꾸기 <span class="small mute">(지금: ${esc(STYS[g.sty] || STYS.basic)})</span></button>`}
     <div class="bat"><div class="who">${esc(who)}<small>${esc(g[bat].short)} 공격 · ${bb.order}번 타순${bb.pos ? ' · ' + esc(bb.pos) : ''} · ${num(g.inning)}회${g.half === 'top' ? '초' : '말'}${!g[bat].our ? ` · 우리 투수 ${pit ? esc(tagOf(pit)) : '없음'}` : ''}</small></div><button id="nextBtn" class="turfbtn">다음 타자</button></div>
     <div class="row" style="margin-top:6px"><button data-a="prev" style="min-height:40px">이전 타자</button><button id="subBtn" style="min-height:40px">타순·투수 바꾸기</button></div>
+    ${!isPractice() && g.pcOn && curPit(g) ? `<div class="card" style="margin-top:8px;padding:10px 12px"><div class="pcrow"><span style="flex:1">우리 투수 ${esc(tagOf(fixName({...curPit(g)})))}<br><span class="small mute">투구 수</span> <b>${num(curPit(g).pc)}</b></span><button data-a="pcUp">투구 +1</button><button data-a="pcDown">-1</button></div><p class="small mute" style="margin:4px 0 0">우리 수비 때 볼, 스트라이크, 파울, 아웃, 다음 타자를 누르면 1개씩 저절로 세요.</p></div>` : ''}
     <div class="cnt">
       <button class="bB" data-a="ball">볼<br><small>${g.b}</small></button>
       <button class="bS" data-a="strike">스트라이크<br><small>${g.s}</small></button>
@@ -1495,16 +1658,20 @@ function openSub() {
   const g = cur(); if (!g || g.final) return;
   const pl = team.players;
   const n0 = g.lineup.length;
-  let rows = g.lineup.map(e => { const i = findP(e); return {i: i >= 0 ? String(i) : (e.no || e.name ? 'x' : ''), x: e, pos: e.pos || ''}; });
-  if (!rows.length) rows = Array.from({length: 9}, () => ({i: '', x: null, pos: ''}));
+  let rows = g.lineup.map(e => { const i = findP(e); const v = i >= 0 ? String(i) : (e.no || e.name ? 'x' : ''); return {i: v, i0: v, x: e, pos: e.pos || '', how: ''}; });
+  const R = !isPractice() && !!g.rec, offense = !!g[side(g)].our;
+  const guess = j => offense ? (j === curI ? '대타' : '대주자') : '수비교체';
+  if (!rows.length) rows = Array.from({length: 9}, () => ({i: '', i0: '', x: null, pos: '', how: ''}));
   let curI = n0 ? g.ourIdx % n0 : 0;
   const pi = findP(g.pit); let pit = pi >= 0 ? String(pi) : (g.pit ? 'x' : '');
   const opt = (v, x) => `<option value="">(빈칸)</option>${v === 'x' && x ? `<option value="x" selected>${esc(pLabel(x))}</option>` : ''}${pl.map((p, i) => `<option value="${i}" ${String(i) === v ? 'selected' : ''}>${esc(pLabel(p))}</option>`).join('')}`;
-  const read = () => { $$('#subRows .lurow').forEach((r, j) => { rows[j].i = r.querySelector('[data-p]').value; rows[j].pos = r.querySelector('[data-pos]').value; }); const c = document.querySelector('[name=subCur]:checked'); if (c) curI = num(c.value); pit = $('#subPit').value; };
+  const read = () => { $$('#subRows .lurow').forEach((r, j) => { rows[j].i = r.querySelector('[data-p]').value; rows[j].pos = r.querySelector('[data-pos]').value; const h = document.querySelector(`[data-how="${j}"]`); if (h) rows[j].how = h.value; }); const c = document.querySelector('[name=subCur]:checked'); if (c) curI = num(c.value); pit = $('#subPit').value; };
   const draw = () => {
-    $('#subRows').innerHTML = rows.map((r, j) => `<div class="lurow ${j === curI ? 'cur' : ''}"><label style="display:flex;align-items:center;gap:2px;margin:0"><input type="radio" name="subCur" value="${j}" ${j === curI ? 'checked' : ''} style="width:auto;min-height:0" aria-label="${j + 1}번을 지금 타자로">${j + 1}</label><select data-p aria-label="${j + 1}번 타자">${opt(r.i, r.x)}</select><select data-pos aria-label="${j + 1}번 수비">${POS.map(x => `<option value="${x}" ${x === r.pos ? 'selected' : ''}>${x || '수비'}</option>`).join('')}</select><button data-del="${j}" aria-label="${j + 1}번 빼기">✕</button></div>`).join('');
+    $('#subRows').innerHTML = rows.map((r, j) => `<div class="lurow ${j === curI ? 'cur' : ''}"><label style="display:flex;align-items:center;gap:2px;margin:0"><input type="radio" name="subCur" value="${j}" ${j === curI ? 'checked' : ''} style="width:auto;min-height:0" aria-label="${j + 1}번을 지금 타자로">${j + 1}</label><select data-p aria-label="${j + 1}번 타자">${opt(r.i, r.x)}</select><select data-pos aria-label="${j + 1}번 수비">${POS.map(x => `<option value="${x}" ${x === r.pos ? 'selected' : ''}>${x || '수비'}</option>`).join('')}</select>${R ? '<span></span>' : `<button data-del="${j}" aria-label="${j + 1}번 빼기">✕</button>`}</div>${R && r.i !== r.i0 && r.i !== '' ? `<div class="howrow">들어온 방식 <select data-how="${j}" aria-label="${j + 1}번 들어온 방식">${HOWS.slice(1).map(h => `<option ${h === (r.how || guess(j)) ? 'selected' : ''}>${h}</option>`).join('')}</select></div>` : ''}`).join('');
     $$('#subRows [data-del]').forEach(b => b.onclick = () => { read(); const j = num(b.dataset.del); rows.splice(j, 1); if (curI >= rows.length) curI = Math.max(0, rows.length - 1); draw(); });
     $$('#subRows [name=subCur]').forEach(b => b.onchange = () => { read(); draw(); });
+    $$('#subRows [data-p]').forEach(e => e.onchange = () => { read(); draw(); });
+    $$('#subRows [data-pos]').forEach((e, j) => e.addEventListener('change', () => { if (e.value === '투수' && rows[j] && rows[j].i !== '') { read(); $('#subPit').value = rows[j].i; } }));
   };
   sheet(`<h3>타순·투수 바꾸기</h3>
     <p class="small mute" style="margin:0 0 6px">대타나 교체 선수는 그 타순 칸에서 선수를 바꿔요. 왼쪽 동그라미는 우리 공격 때 지금 칠 타자예요.</p>
@@ -1514,15 +1681,36 @@ function openSub() {
     <label for="subPit">우리 투수 (우리 수비 때 점수판에 나와요)</label><select id="subPit">${opt(pit, g.pit)}</select>
     <div class="row" style="margin-top:12px"><button class="primary" id="subOk">적용</button><button data-close>취소</button></div>`);
   draw();
-  $('#subAdd').onclick = () => { read(); if (rows.length < 15) rows.push({i: '', x: null, pos: ''}); draw(); };
+  $('#subAdd').onclick = () => { read(); if (rows.length < 15) rows.push({i: '', i0: '', x: null, pos: '', how: ''}); draw(); };
   $('#subOk').onclick = () => {
     read();
     const pick = (v, x) => v === 'x' ? x : v !== '' && pl[num(v)] ? onAir(pl[num(v)]) : null;
     const keep = rows.map(r => ({p: pick(r.i, r.x), pos: r.pos}));
     const lu = [], at = []; keep.forEach((r, j) => { if (r.p) { lu.push({no: r.p.no, name: r.p.name, pos: r.pos}); at.push(j); } });
     const keys = lu.map(x => x.no + '|' + x.name); if (new Set(keys).size !== keys.length) { toast('같은 선수가 두 번 들어 있어요'); return; }
+    if (R && keep.some((r, j) => j < n0 && !r.p)) { toast('경기 중에는 타순 칸을 비울 수 없어요. 다른 선수로 바꿔 주세요'); return; }
     const g2 = cur(); const H = isPractice() ? phist : hist; H.push(clone(g2)); if (H.length > 80) H.shift();
+    const oldLu = clone(g2.lineup);
     g2.lineup = lu; g2.pit = pick(pit, g.pit);
+    if (R && g2.rec) {
+      const rec = g2.rec, base = {inn: num(g2.inning, 1), half: g2.half};
+      lu.forEach((p, j) => {
+        const sl = rec.slots[j] || (rec.slots[j] = []); const last = sl[sl.length - 1];
+        if (!last || !sameP(last, p)) {
+          const how = rows[at[j]].how || (last ? guess(at[j]) : '대타');
+          sl.push({...pin(p), pos: p.pos, inn: base.inn, how});
+          rec.subs.push({...base, kind: how, slot: j + 1, out: last ? pin(last) : null, in: pin(p), pos: p.pos ? posS(p.pos) : ''});
+        } else if (oldLu[j] && (oldLu[j].pos || '') !== (p.pos || '')) {
+          rec.subs.push({...base, kind: '수비 위치', slot: j + 1, out: null, in: pin(p), pos: `${posS(oldLu[j].pos) || '없음'} → ${posS(p.pos) || '없음'}`});
+        }
+      });
+      const np = g2.pit, lp = curPit(g2);
+      if (np && (!lp || !sameP(lp, np))) {
+        if (lp) lp.to = base.inn;
+        rec.pit.push({...pin(np), from: base.inn, to: 0, pc: g2.pcOn ? 0 : null});
+        rec.subs.push({...base, kind: '투수 교체', slot: 0, out: lp ? pin(lp) : null, in: pin(np), pos: ''});
+      }
+    }
     const ci = at.indexOf(curI); g2.ourIdx = ci >= 0 ? ci : Math.min(at.filter(j => j < curI).length, Math.max(0, lu.length - 1));
     closeSheet(); commit(); toast('타순과 투수를 바꿨어요');
   };
@@ -1530,6 +1718,7 @@ function openSub() {
 function act(a) {
   const g = cur(); if (!g || g.final || !ACT[a]) return;
   const H = isPractice() ? phist : hist; H.push(clone(g)); if (H.length > 80) H.shift();
+  if (!isPractice() && g.pcOn && PC_ACTS.includes(a) && !g[side(g)].our) { const lp = curPit(g); if (lp) lp.pc = num(lp.pc) + 1; }
   const msg = ACT[a](g); commit(); if (msg) toast(msg);
   if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {}
 }
