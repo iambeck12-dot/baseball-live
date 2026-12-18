@@ -33,6 +33,7 @@ a{color:var(--clay)}
 .top h2{font-size:24px;flex:1}
 .top button{background:rgba(255,255,255,.12);box-shadow:none;color:#fff;min-height:44px}
 .primary{background:var(--clay);color:#fff;box-shadow:none;font-weight:700}
+button.danger{color:light-dark(#b3261e,#ff8a80);box-shadow:inset 0 0 0 1.5px light-dark(#e6b3ae,#7a3b36);font-weight:700}
 .turfbtn{background:var(--turf);color:#fff;box-shadow:none;font-weight:700}
 .ghost{background:transparent}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 0}
@@ -432,7 +433,7 @@ body.coverpage #boardStrip,body.coverpage #bdMeta{display:none!important}
     <p class="small mute" style="margin:0 0 8px">타순과 투수는 경기 만들 때 정해요. 이름을 방송에 안 내보내고 싶은 선수는 "이름 숨김"을 켜면 등번호만 나와요.</p>
     <div class="row"><button id="plBulk" class="primary">명단 붙여넣기·파일</button><button id="plShare">다른 기기에 지금 맞추기</button></div>
     <div id="plList" style="margin-top:8px"></div>
-    <div class="row"><button id="plAdd">선수 한 명 추가</button></div>
+    <div class="row"><button id="plAdd">선수 한 명 추가</button><button id="plGrSort">학년 순서로 정렬 (4→3→5→6학년)</button></div>
     <label for="tOpps">자주 만나는 상대팀 (쉼표로 구분)</label><input id="tOpps" autocomplete="off" placeholder="예: 서울 리틀, 강남 유소년">
     <label for="tSoopName">SOOP 채널 이름</label><input id="tSoopName" autocomplete="off">
     <label for="tSoopUrl">SOOP 시청 주소</label><input id="tSoopUrl" type="url" autocomplete="off" placeholder="https://">
@@ -453,6 +454,11 @@ body.coverpage #boardStrip,body.coverpage #bdMeta{display:none!important}
       <p class="small mute" style="margin:6px 0 10px">이 기기에 있는 팀 설정, 선수 명단, 경기 기록을 새 팀 코드로 옮겨요. 옮긴 뒤 다른 기기는 새 코드로 맞추고, 프리즘 웹 위젯에는 새 점수판 주소를 넣어 주세요. 남이 짐작하기 쉬운 코드면 다른 사람도 명단을 볼 수 있어요.</p>
       <label for="tNewCode">새 팀 코드</label><input id="tNewCode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" placeholder="영어 소문자와 숫자 6~16자">
       <button id="codeMove" style="width:100%;margin-top:8px">이 기기 정보를 새 코드로 옮기기</button>
+      <div style="border-top:1px solid var(--line);margin:14px 0 10px"></div>
+      <b>예전 팀 코드 정보 지우기</b>
+      <p class="small mute" style="margin:6px 0 10px">새 코드로 옮긴 뒤, 모든 폰과 노트북이 새 코드로 바뀌고 정보가 다 보이는지 확인한 다음에 눌러 주세요. 예전 코드에 남은 팀 설정, 선수 명단, 경기 기록, 점수판 정보를 서버에서 지워요. 예전 코드를 아직 쓰는 기기가 있으면 그 기기가 열릴 때 다시 올라갈 수 있어요.</p>
+      <label for="tOldCode">지울 예전 팀 코드</label><input id="tOldCode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" placeholder="예: bonri2010">
+      <button id="codeWipe" class="danger" style="width:100%;margin-top:8px">예전 코드 정보 지우기</button>
     </div>
     <div class="card" style="margin-top:12px">
       <b>다른 학부모와 같이 쓰기</b>
@@ -556,6 +562,10 @@ function libPut(o) { const n = String(o.name || '').trim(); if (!n) return; cons
 const POS = ['', '투수', '포수', '1루수', '2루수', '3루수', '유격수', '좌익수', '중견수', '우익수', '지명타자'];
 function cleanP(p) { p = p || {}; return {no: String(p.no ?? '').replace(/[^0-9]/g, '').slice(0, 3), name: String(p.name || '').slice(0, 20), hide: !!p.hide, gr: String(p.gr ?? '').replace(/[^0-9]/g, '').slice(0, 1)}; }
 const pKey = p => `${p.no}|${p.name}`;
+// 명단 학년 순서: 4학년, 3학년, 5학년, 6학년, 그 밖의 학년, 학년 없음. 같은 학년 안에서는 지금 순서를 지켜요
+const GR_ORD = '4356';
+const grRank = p => { const i = GR_ORD.indexOf(p.gr || '-'); return i >= 0 ? i : p.gr ? 4 + num(p.gr) / 10 : 9; };
+const grSort = a => a.map((p, i) => [p, i]).sort((x, y) => grRank(x[0]) - grRank(y[0]) || x[1] - y[1]).map(x => x[0]);
 const pLabel = p => `${p.no ? '#' + p.no + ' ' : ''}${p.name || '(이름 없음)'}${p.gr ? ` (${p.gr}학년)` : ''}${p.hide ? ' · 이름 숨김' : ''}`;
 const onAir = p => p ? {no: p.no, name: p.hide ? '' : p.name} : null;
 const tagOf = p => p ? [p.no ? '#' + p.no : '', p.name || ''].filter(Boolean).join(' ') : '';
@@ -716,7 +726,7 @@ const curPit = g => g && g.rec && g.rec.pit.length ? g.rec.pit[g.rec.pit.length 
 const PC_ACTS = ['ball', 'strike', 'foul', 'out', 'next'];
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const BUILD = '20261219h';
+const BUILD = '20261219i';
 const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
@@ -1531,7 +1541,7 @@ function fillTeam() {
   $('#tName').value = team.name; $('#tShort').value = team.short; $('#tColor').value = team.color; $('#tInn').value = String(team.innings); $('#tSty').value = team.sty; drawTeamEmb();
   $('#tOpps').value = team.opps.join(', '); $('#tSoopName').value = team.soopName; $('#tSoopUrl').value = team.soopUrl;
   renderPlayers(); renderTeamSync();
-  $('#codeNow').textContent = KEY; $('#tCode').value = ''; $('#codeCard').style.display = isClaude() ? 'none' : '';
+  $('#codeNow').textContent = KEY; $('#tCode').value = ''; { const o = LS.get('yb.oldCode') || ''; $('#tOldCode').value = o && o !== KEY ? o : ''; } $('#codeCard').style.display = isClaude() ? 'none' : '';
   $('#shareNote').textContent = isClaude()
     ? '지금은 Claude 안에서 열려 있어서, 이 링크를 연 사람이 Claude에 로그인해 있고 이 페이지를 공유받았을 때만 같은 팀 정보와 점수를 봐요.'
     : '이 링크를 받은 학부모는 회원가입 없이 같은 팀 정보로 바로 중계해요. 팀 정보를 고친 뒤에는 링크를 다시 보내 주세요.';
@@ -1570,6 +1580,11 @@ $('#plList').addEventListener('click', e => {
   if (b.dataset.op === 'down' && i < a.length - 1) [a[i + 1], a[i]] = [a[i], a[i + 1]];
   team.rosterT = Date.now(); saveTeam(); renderPlayers();
 });
+$('#plGrSort').onclick = () => {
+  const a = team.players; if (!a.length) { toast('명단이 비어 있어요'); return; }
+  const b = grSort(a); if (b.every((p, i) => p === a[i])) { toast('이미 4→3→5→6학년 순서예요'); return; }
+  team.players = b; team.rosterT = Date.now(); saveTeam(); renderPlayers(); toast('4→3→5→6학년 순서로 바꿨어요. 같은 팀 코드 기기에도 맞춰져요');
+};
 $('#plAdd').onclick = () => { if (team.players.length >= 60) { toast('선수는 60명까지 넣을 수 있어요'); return; } team.players.push({no: '', name: '', hide: false, gr: ''}); team.rosterT = Date.now(); saveTeam(); renderPlayers(); const ins = $$('#plList input[data-f="no"]'); ins[ins.length - 1]?.focus(); };
 // 명단 붙여넣기: "학년,등번호,이름" 표, 또는 한 줄에 "등번호 이름"
 function parseRoster(txt) {
@@ -1606,7 +1621,7 @@ $('#plBulk').onclick = () => {
     const old = team.players;
     // 이미 있던 선수의 "이름 숨김"은 그대로 둬요
     r.forEach(p => { const o = old.find(x => x.no === p.no && x.name === p.name); if (o) p.hide = o.hide; });
-    team.players = (mode === 'rep' ? r : [...old, ...r.filter(p => !old.some(x => x.no === p.no && x.name === p.name))]).slice(0, 60);
+    team.players = grSort(mode === 'rep' ? r : [...old, ...r.filter(p => !old.some(x => x.no === p.no && x.name === p.name))]).slice(0, 60);
     team.rosterT = Date.now(); saveTeam(); renderPlayers(); closeSheet();
     toast(`선수 ${team.players.length}명이 명단에 있어요`);
   };
@@ -1771,9 +1786,23 @@ $('#codeMove').onclick = () => {
   // 새 코드에서는 이 기기 정보가 가장 새 정보가 되도록 시각을 지금으로 바꿔요
   const now = Date.now(); for (const f of SF) team.ft[f] = blankF(f, team[f]) ? 0 : now;
   team.t = now; team.rosterT = now; team.code = v; storeTeam();
-  LS.set('yb.move', v); LS.set('yb.adopt', '');
+  LS.set('yb.move', v); LS.set('yb.adopt', ''); LS.set('yb.oldCode', KEY);
   if (isClaude() || !location.protocol.startsWith('http')) { location.reload(); return; }
   location.href = baseUrl() + '?k=' + v + '#team';
+};
+// 예전 코드에 남겨 둔(retain) 정보를 빈 메시지로 덮어서 서버에서 지워요
+$('#codeWipe').onclick = () => {
+  const v = cleanCode($('#tOldCode').value);
+  if (!/^[a-z0-9]{6,16}$/.test(v)) { toast('지울 예전 코드를 넣어 주세요'); return; }
+  if (v === KEY) { toast('지금 쓰는 코드는 지울 수 없어요'); return; }
+  if (!(Sync.mode === 'mq' && Sync.mq && Sync.mq.connected)) { toast('서버에 연결된 뒤에 다시 눌러 주세요'); return; }
+  if (!confirm(`예전 팀 코드 ${v}의 팀 설정, 선수 명단, 경기 기록, 점수판 정보를 서버에서 지울까요?\n\n지금 코드 ${KEY}의 정보는 그대로예요. 지운 뒤에는 되돌릴 수 없어요.`)) return;
+  let n = 0;
+  for (const tp of ['live', 'bat', 'team', 'roster', 'games']) try { Sync.mq.publish('ybcast/v1/' + v + '/' + tp, '', {retain: true, qos: 1}); n++; } catch (e) {}
+  if (!n) { toast('지우지 못했어요. 잠시 뒤 다시 눌러 주세요'); return; }
+  if (LS.get('yb.oldCode') === v) LS.set('yb.oldCode', '');
+  $('#tOldCode').value = '';
+  toast(v + ' 정보를 지웠어요');
 };
 $('#codeCopy').onclick = () => copyText(KEY, '팀 코드');
 $('#codeSend').onclick = () => { const u = codeLink(); if (navigator.share && !isClaude()) navigator.share({title: '야구 중계 팀 코드', text: '이 주소를 열면 이 기기도 팀 코드 ' + KEY + '(으)로 맞춰져요', url: u}).catch(() => {}); else copyText(u, '팀 코드 주소'); };
