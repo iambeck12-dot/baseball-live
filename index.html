@@ -345,6 +345,10 @@ if (P.get('t')) { try { const bin = atob(P.get('t').replace(/-/g, '+').replace(/
 // 점수가 오가는 팀 코드: 주소의 k가 있으면 그것, 없으면 이 폰의 팀 코드
 const KEY = /^[a-z0-9]{6,16}$/.test(P.get('k') || '') ? P.get('k') : team.code;
 if (KEY !== team.code && !team.name && !team.players.length) { team.code = KEY; LS.set('yb.team', team); }
+// 팀 코드를 이 폰에 꼭 저장해요 (전에는 팀 설정을 고치기 전까지 저장되지 않아 새로고침마다 바뀌었어요)
+{ const st = LS.get('yb.team', null); if (!st || st.code !== team.code) LS.set('yb.team', team); }
+// 주소에도 코드를 붙여 새로고침이나 즐겨찾기로 열어도 같은 코드를 써요
+if (!isClaude() && location.protocol.startsWith('http') && P.get('k') !== KEY) { try { const u = new URL(location.href); u.searchParams.delete('t'); u.searchParams.set('k', KEY); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {} }
 const keyTail = () => KEY.slice(-4);
 let live = LS.get('yb.live', null);
 let practice = LS.get('yb.practice', null);
@@ -397,7 +401,7 @@ const ACT = {
 };
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const BUILD = '20261218c';
+const BUILD = '20261218d';
 const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
