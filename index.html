@@ -85,17 +85,17 @@ a{color:var(--clay)}
 .bigact.go{background:linear-gradient(100deg,#f26b2b,#f5803a)}
 .bigact.cb{background:linear-gradient(100deg,#16264a,#22386a)}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.duoc{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:start;padding:14px 12px 12px;min-height:190px;border-radius:18px;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.14)}
+.duoc{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:start;padding:14px 12px 14px;min-height:150px;border-radius:18px;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.14)}
 .duoc.cb{background:linear-gradient(150deg,#16264a,#253c70)}
 .duoc.og{background:linear-gradient(150deg,#f26b2b,#f6913f)}
 .duoc .ic{width:52px;height:52px;margin-bottom:4px}
 .duoc .ic svg{width:52px;height:52px;display:block}
 .duoc b{font-size:18px;font-weight:700;white-space:nowrap;line-height:1.25}
-.duoc small{font-size:12.5px;opacity:.92;line-height:1.35;margin-bottom:10px}
+.duoc small{font-size:12.5px;opacity:.92;line-height:1.35}
 .duoc .dgo{margin-top:auto;align-self:stretch;display:flex;align-items:center;justify-content:center;gap:4px;min-height:40px;padding:6px 8px;border-radius:12px;background:#fff;font-size:13.5px;font-weight:700;white-space:nowrap}.duoc.cb .dgo{color:#16264a}.duoc.og .dgo{color:#d9531a}.duoc .dgo svg{width:15px;height:15px;flex:none}@media (max-width:380px){.duoc .dgo{font-size:12.5px;gap:3px;padding:6px 4px}.duoc .dgo svg{width:13px;height:13px}}
 .duoc .pill[hidden]{display:none}.duoc .pill{margin-top:6px;margin-bottom:8px;font-size:12px;font-weight:700;padding:5px 10px;border-radius:99px;background:rgba(255,255,255,.22);white-space:nowrap;display:inline-flex;align-items:center;gap:4px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .sharebox{margin:0}
-.sharebox .lnk{display:block;margin:0 0 8px;padding:10px 12px;border-radius:12px;background:light-dark(#f1f5f2,rgba(255,255,255,.06));box-shadow:inset 0 0 0 1px var(--line);font-size:13px;font-weight:700;word-break:break-all;color:var(--ink);padding:7px 10px}
+.sharebox .lnk{display:block;margin:4px 0 8px;padding:10px 12px;border-radius:12px;background:light-dark(#f1f5f2,rgba(255,255,255,.06));box-shadow:inset 0 0 0 1px var(--line);font-size:13px;font-weight:700;word-break:break-all;color:var(--ink);padding:7px 10px}
 .bigact.pr{background:var(--card);color:var(--ink);min-height:76px;box-shadow:inset 0 0 0 1.5px var(--line),0 2px 10px light-dark(rgba(16,40,28,.06),rgba(0,0,0,.28))}
 .bigact.pr small{color:var(--mute);opacity:1}
 .bigact.pr .chev{color:var(--mute)}
@@ -115,7 +115,7 @@ a{color:var(--clay)}
 .tile b{font-size:14.5px;line-height:1.3}
 .tile small{font-size:12px;color:var(--mute);line-height:1.35}
 .homecard{margin-top:12px}
-.guide{display:block;position:relative;text-align:start;padding:12px 30px 12px 14px;border-radius:14px;background:light-dark(#eef1f6,rgba(255,255,255,.06));box-shadow:inset 0 0 0 1px var(--line);min-height:0}
+.guide{display:block;position:relative;text-align:start;padding:12px 30px 12px 14px;border-radius:18px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line),0 2px 10px light-dark(rgba(16,40,28,.06),rgba(0,0,0,.28));min-height:0}
 .guide b{display:block;font-size:15px;margin-bottom:4px}.guide b .mute{font-weight:500;font-size:13px}
 .guide .gsteps{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:12.5px;color:var(--mute)}.guide .gsteps i{font-style:normal;opacity:.6}
 .guide .chev{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:22px;color:var(--mute)}
@@ -368,8 +368,8 @@ body.coverpage #boardStrip,body.coverpage #bdMeta{display:none!important}
     <div class="homemain">
       <div id="joinHint"></div>
       <div class="duo">
-        <button class="duoc cb" id="tileCtl" data-go="control"><span class="ic"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="17" y="5" width="30" height="54" rx="6" fill="#20262d" stroke="#9fb2a7" stroke-width="1.5"/><rect x="20.5" y="11" width="23" height="42" rx="2.5" fill="#eef5f0"/><rect x="24" y="14" width="16" height="10" rx="2" fill="#2fbf5b"/><text x="32" y="22" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff" font-family="sans-serif">+1</text><rect x="24" y="27" width="7" height="5" rx="1" fill="#c9d4cd"/><rect x="33" y="27" width="7" height="5" rx="1" fill="#c9d4cd"/><rect x="24" y="35" width="7" height="6" rx="1.5" fill="#2fbf5b"/><rect x="33" y="35" width="7" height="6" rx="1.5" fill="#e5483b"/><rect x="24" y="44" width="16" height="5" rx="1.5" fill="#f2c230"/><rect x="28" y="7.5" width="8" height="1.6" rx=".8" fill="#4a535c"/></svg></span><b>점수 조작 화면</b><small>경기 중 실시간 점수 누르기</small><span class="pill" id="ctlPill" hidden></span><span class="dgo">점수 조작 화면 열기 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>
-        <button class="duoc og" data-go="newgame"><span class="ic"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="7" width="27" height="35" rx="3" fill="#c98b55"/><rect x="11" y="11" width="21" height="28" rx="1.5" fill="#fff"/><rect x="15" y="4.5" width="13" height="6" rx="2" fill="#5b6770"/><g stroke="#2fbf5b" stroke-width="1.8" fill="none" stroke-linecap="round"><path d="M13.5 17l1.6 1.6 2.6-3"/><path d="M13.5 24l1.6 1.6 2.6-3"/></g><g stroke="#8a969e" stroke-width="1.8" stroke-linecap="round"><path d="M20 17h9M20 24h9M20 31h6"/></g><rect x="13.6" y="29.5" width="3.4" height="3.4" rx=".6" fill="none" stroke="#8a969e" stroke-width="1.4"/><circle cx="36" cy="36" r="8" fill="#fff" stroke="#d6dbd8" stroke-width="1.2"/><path d="M31.5 31.5c1.6 1.4 2.4 2.9 2.4 4.5s-.8 3.1-2.4 4.5M40.5 31.5c-1.6 1.4-2.4 2.9-2.4 4.5s.8 3.1 2.4 4.5" fill="none" stroke="#e5483b" stroke-width="1.2" stroke-dasharray="1.2 1"/></svg></span><b>경기 준비</b><small>상대팀, 스타팅 라인업 미리 넣기</small><span class="dgo">경기 준비하기 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>
+        <button class="duoc cb" id="tileCtl" data-go="control"><span class="ic"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="17" y="5" width="30" height="54" rx="6" fill="#20262d" stroke="#9fb2a7" stroke-width="1.5"/><rect x="20.5" y="11" width="23" height="42" rx="2.5" fill="#eef5f0"/><rect x="24" y="14" width="16" height="10" rx="2" fill="#2fbf5b"/><text x="32" y="22" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff" font-family="sans-serif">+1</text><rect x="24" y="27" width="7" height="5" rx="1" fill="#c9d4cd"/><rect x="33" y="27" width="7" height="5" rx="1" fill="#c9d4cd"/><rect x="24" y="35" width="7" height="6" rx="1.5" fill="#2fbf5b"/><rect x="33" y="35" width="7" height="6" rx="1.5" fill="#e5483b"/><rect x="24" y="44" width="16" height="5" rx="1.5" fill="#f2c230"/><rect x="28" y="7.5" width="8" height="1.6" rx=".8" fill="#4a535c"/></svg></span><b>점수 조작 화면</b><small>경기 중 실시간 점수 누르기</small><span class="pill" id="ctlPill" hidden></span></button>
+        <button class="duoc og" data-go="newgame"><span class="ic"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="7" width="27" height="35" rx="3" fill="#c98b55"/><rect x="11" y="11" width="21" height="28" rx="1.5" fill="#fff"/><rect x="15" y="4.5" width="13" height="6" rx="2" fill="#5b6770"/><g stroke="#2fbf5b" stroke-width="1.8" fill="none" stroke-linecap="round"><path d="M13.5 17l1.6 1.6 2.6-3"/><path d="M13.5 24l1.6 1.6 2.6-3"/></g><g stroke="#8a969e" stroke-width="1.8" stroke-linecap="round"><path d="M20 17h9M20 24h9M20 31h6"/></g><rect x="13.6" y="29.5" width="3.4" height="3.4" rx=".6" fill="none" stroke="#8a969e" stroke-width="1.4"/><circle cx="36" cy="36" r="8" fill="#fff" stroke="#d6dbd8" stroke-width="1.2"/><path d="M31.5 31.5c1.6 1.4 2.4 2.9 2.4 4.5s-.8 3.1-2.4 4.5M40.5 31.5c-1.6 1.4-2.4 2.9-2.4 4.5s.8 3.1 2.4 4.5" fill="none" stroke="#e5483b" stroke-width="1.2" stroke-dasharray="1.2 1"/></svg></span><b>경기 준비</b><small>상대팀, 스타팅 라인업 미리 넣기</small></button>
       </div>
       <button class="guide" data-go="mode"><b>중계하는 방법 <span class="mute">(가이드)</span></b><span class="gsteps"><span>1. 경기 전 준비</span><i aria-hidden="true">→</i><span>2. 방송 시작</span><i aria-hidden="true">→</i><span>3. 점수 조작 화면으로 점수 입력</span></span><span class="chev" aria-hidden="true">›</span></button>
       <div class="card hcard sharebox"><span class="hci"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="12" y="12" width="20" height="32" rx="4" fill="#2b3038"/><rect x="14.5" y="16" width="15" height="23" rx="1.5" fill="#cfe6d6"/><path d="M14.5 31l5-5 4 4 2-2 4 4v7h-15z" fill="#79b45f"/><g fill="none" stroke="#e5483b" stroke-width="2.4" stroke-linecap="round"><path d="M35 14a8 8 0 0 1 0 11"/><path d="M39 10a14 14 0 0 1 0 19"/></g><rect x="2" y="3" width="22" height="10" rx="3" fill="#e5483b"/><text x="13" y="10.6" text-anchor="middle" font-size="7" font-weight="700" fill="#fff" font-family="sans-serif">LIVE</text></svg></span><div class="hcb" id="shareBox"></div></div>
@@ -710,7 +710,7 @@ const curPit = g => g && g.rec && g.rec.pit.length ? g.rec.pit[g.rec.pit.length 
 const PC_ACTS = ['ball', 'strike', 'foul', 'out', 'next'];
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const BUILD = '20261219f';
+const BUILD = '20261219g';
 const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
@@ -1273,7 +1273,7 @@ function shareLink() { const w = soopWatch(); if (w) return w; const u = String(
 let shEdit = false;
 function renderShare() {
   const el = $('#shareBox'); if (!el) return; if (shEdit && document.activeElement && document.activeElement.id === 'shIn') return; const u = shareLink();
-  const head = '<div class="hc-head"><b>방송 링크</b></div><p class="hsub">방송 송출 및 중계 링크 확인 (SOOP 방송 바로가기)</p>';
+  const head = `<div class="hc-head"><b>방송 링크</b>${u && !shEdit ? '<button class="sbtn" id="shEditBtn" aria-label="방송 링크 수정">수정</button>' : ''}</div>`;
   if (shEdit || !u) {
     el.innerHTML = head + `<p class="small mute" style="margin:0">${u ? '오늘 방송하는 학부모의' : '방송하는 학부모의'} SOOP 아이디나 시청 주소를 넣어요. 같은 팀 코드를 쓰는 모든 기기에 같이 바뀌어요.</p>
       <div class="shedit"><input id="shIn" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: play.sooplive.co.kr/아이디" aria-label="SOOP 아이디 또는 시청 주소"><button class="primary" id="shSave">저장</button>${u ? '<button id="shCancel">취소</button>' : ''}</div>`;
@@ -1290,7 +1290,7 @@ function renderShare() {
     if (shEdit) inp.focus();
     return;
   }
-  el.innerHTML = head + `<span class="lnk">${esc(u)}</span><div class="chips"><button class="primary" id="shCopy">방송 링크 복사</button>${navigator.share && !isClaude() ? '<button id="shShare">공유하기</button>' : ''}<a href="${esc(u)}" target="_blank" rel="noopener">방송 화면 확인</a><button id="shEditBtn" aria-label="방송 링크 수정">수정</button></div>`;
+  el.innerHTML = head + `<span class="lnk">${esc(u)}</span><div class="chips"><button class="primary" id="shCopy">방송 링크 복사</button>${navigator.share && !isClaude() ? '<button id="shShare">공유하기</button>' : ''}<a href="${esc(u)}" target="_blank" rel="noopener">방송 화면 확인</a></div>`;
   $('#shEditBtn').onclick = () => { shEdit = true; renderShare(); };
   $('#shCopy').onclick = () => copyText(u, '방송 링크');
   const sh = $('#shShare'); if (sh) sh.onclick = () => navigator.share({title: '야구 중계 보기', text: watchMsg().replace(/\n?시청: \S+$/, ''), url: u}).catch(() => {});
