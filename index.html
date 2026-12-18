@@ -353,10 +353,15 @@ body.coverpage #coverCard{display:flex}
     <div class="warnbox">SOOP 비밀번호와 스트림키(SOOP에서는 "스트림 이름")는 여기에 넣지 마세요. 중계폰 프리즘에서 SOOP에 로그인하면 돼요. RTMP로 연결할 때만 스트림 이름을 프리즘에 넣어요.</div>
     <div class="card" style="margin-top:12px" id="codeCard">
       <b>팀 코드 (점수판 연결)</b>
-      <p class="small mute" style="margin:6px 0 10px">점수판 주소는 이 코드로 정해져요. 코드가 같으면 주소도 매 경기 같아서 프리즘 웹 위젯은 처음 한 번만 넣으면 돼요. 코드는 어디 적어 두세요.</p>
-      <label for="tCode">팀 코드</label><input id="tCode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" inputmode="text">
-      <p class="small mute" style="margin:6px 0 10px">중계폰이나 다른 폰에서 이 앱을 열었다면 여기에 조작폰과 같은 코드를 넣고 저장해요. 영어 소문자와 숫자로 8~16자예요. 짧거나 쉬운 코드는 다른 사람이 점수를 바꿀 수 있어요.</p>
-      <div class="row"><button id="codeSave">코드 저장</button><button id="qrBoardTeam">점수판 QR 보기</button></div>
+      <div style="margin:8px 0;padding:12px;border-radius:12px;background:var(--line);text-align:center"><span class="small mute">지금 쓰는 팀 코드</span><div id="codeNow" style="font-size:24px;font-weight:800;letter-spacing:1px;word-break:break-all"></div></div>
+      <p class="small mute" style="margin:6px 0 10px">점수판 주소는 이 코드로 정해져요. 폰, 노트북, 태블릿 모두 같은 코드를 써야 같은 점수판이 움직여요. 코드는 어디 적어 두세요.</p>
+      <div class="row"><button id="codeCopy">코드 복사</button><button id="codeSend">다른 기기로 보내기</button></div>
+      <button id="codeQr" style="width:100%;margin-top:8px">다른 기기 카메라로 찍을 QR</button>
+      <div style="border-top:1px solid var(--line);margin:14px 0 10px"></div>
+      <b>다른 기기와 같은 코드 쓰기</b>
+      <p class="small mute" style="margin:6px 0 10px">다른 기기의 팀 설정에 보이는 팀 코드를 여기에 넣으면, 이 기기도 같은 코드로 맞춰져요. 영어 소문자와 숫자 6~16자예요.</p>
+      <label for="tCode">다른 기기의 팀 코드</label><input id="tCode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" inputmode="text" placeholder="예: abcd1234ef">
+      <div class="row"><button class="primary" id="codeSave">이 코드로 맞추기</button><button id="qrBoardTeam">점수판 QR 보기</button></div>
     </div>
     <div class="card" style="margin-top:12px">
       <b>다른 학부모와 같이 쓰기</b>
@@ -475,16 +480,18 @@ function cleanTeam(t) {
     opps: Array.isArray(t.opps) ? t.opps.map(x => String(x).slice(0, 30)).slice(0, 20) : [],
     soopName: String(t.soopName || '').slice(0, 60), soopUrl: String(t.soopUrl || '').slice(0, 200), code: /^[a-z0-9]{6,16}$/.test(t.code) ? t.code : b.code, sty: STYS[t.sty] ? t.sty : 'dia', logo: okLogo(t.logo), lib: Array.isArray(t.lib) ? t.lib.slice(0, 60).map(cleanLib).filter(Boolean) : [], t: num(t.t)};
 }
+const FIRST_RUN = !LS.get('yb.team', null); // 이 기기에서 처음 연 경우
 let team = cleanTeam(LS.get('yb.team', null));
+let adoptedMsg = '';
 // 팀 링크로 열었을 때 (앱을 따로 올린 경우)
-if (P.get('t')) { try { const bin = atob(P.get('t').replace(/-/g, '+').replace(/_/g, '/')); const t = cleanTeam(JSON.parse(decodeURIComponent(escape(bin)))); if (t.t >= team.t) { if (!t.logo) t.logo = team.logo; if (!t.lib.length) t.lib = team.lib; team = t; LS.set('yb.team', team); } } catch (e) {} }
+if (P.get('t')) { try { const bin = atob(P.get('t').replace(/-/g, '+').replace(/_/g, '/')); const t = cleanTeam(JSON.parse(decodeURIComponent(escape(bin)))); const old = team.code; if (t.t >= team.t) { if (!t.logo) t.logo = team.logo; if (!t.lib.length) t.lib = team.lib; team = t; } team.code = t.code; LS.set('yb.team', team); if (old !== team.code) adoptedMsg = team.code; } catch (e) {} }
 // 점수가 오가는 팀 코드: 주소의 k가 있으면 그것, 없으면 이 폰의 팀 코드
 const KEY = /^[a-z0-9]{6,16}$/.test(P.get('k') || '') ? P.get('k') : team.code;
-if (KEY !== team.code && !team.name && !team.players.length) { team.code = KEY; LS.set('yb.team', team); }
+if (KEY !== team.code && (P.get('use') === '1' || (!team.name && !team.players.length))) { team.code = KEY; LS.set('yb.team', team); if (P.get('use') === '1') adoptedMsg = KEY; }
 // 팀 코드를 이 폰에 꼭 저장해요 (전에는 팀 설정을 고치기 전까지 저장되지 않아 새로고침마다 바뀌었어요)
 { const st = LS.get('yb.team', null); if (!st || st.code !== team.code) LS.set('yb.team', team); }
 // 주소에도 코드를 붙여 새로고침이나 즐겨찾기로 열어도 같은 코드를 써요
-if (!isClaude() && location.protocol.startsWith('http') && P.get('k') !== KEY) { try { const u = new URL(location.href); u.searchParams.delete('t'); u.searchParams.set('k', KEY); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {} }
+if (!isClaude() && location.protocol.startsWith('http') && (P.get('k') !== KEY || P.get('use') || P.get('t'))) { try { const u = new URL(location.href); u.searchParams.delete('t'); u.searchParams.delete('use'); u.searchParams.set('k', KEY); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {} }
 const keyTail = () => KEY.slice(-4);
 let live = LS.get('yb.live', null);
 let practice = LS.get('yb.practice', null);
@@ -551,7 +558,7 @@ const ACT = {
 };
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const BUILD = '20261218p';
+const BUILD = '20261218q';
 const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
@@ -1213,7 +1220,7 @@ function fillTeam() {
   $('#tName').value = team.name; $('#tShort').value = team.short; $('#tColor').value = team.color; $('#tInn').value = String(team.innings); $('#tSty').value = team.sty; drawTeamEmb();
   $('#tOpps').value = team.opps.join(', '); $('#tSoopName').value = team.soopName; $('#tSoopUrl').value = team.soopUrl;
   renderPlayers();
-  $('#tCode').value = KEY; $('#codeCard').style.display = isClaude() ? 'none' : '';
+  $('#codeNow').textContent = KEY; $('#tCode').value = ''; $('#codeCard').style.display = isClaude() ? 'none' : '';
   $('#shareNote').textContent = isClaude()
     ? '지금은 Claude 안에서 열려 있어서, 이 링크를 연 사람이 Claude에 로그인해 있고 이 페이지를 공유받았을 때만 같은 팀 정보와 점수를 봐요.'
     : '이 링크를 받은 학부모는 회원가입 없이 같은 팀 정보로 바로 중계해요. 팀 정보를 고친 뒤에는 링크를 다시 보내 주세요.';
@@ -1310,13 +1317,28 @@ function applyRoster(m) {
   if (route === 'team') renderPlayers();
   toast(`다른 조작폰에서 보낸 선수 명단을 받았어요 (${team.players.length}명)`);
 }
-$('#codeSave').onclick = () => {
-  const v = $('#tCode').value.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (!/^[a-z0-9]{8,16}$/.test(v)) { toast('영어 소문자와 숫자로 8~16자를 넣어 주세요'); return; }
-  if (v === KEY) { toast('지금 쓰는 코드와 같아요'); return; }
-  if (!confirm('팀 코드를 바꾸면 점수판 주소도 바뀌어요. 프리즘 웹 위젯에 새 주소를 다시 넣어야 해요. 바꿀까요?')) return;
+function cleanCode(v) { return String(v || '').trim().toLowerCase().replace(/[^a-z0-9]/g, ''); }
+function useCode(v, from) {
   team.code = v; saveTeam();
-  if (location.search) location.href = baseUrl() + '#team'; else location.reload();
+  if (isClaude() || !location.protocol.startsWith('http')) { location.reload(); return; }
+  location.href = baseUrl() + '?k=' + v + '#' + (from || 'team');
+}
+function codeLink() { return baseUrl() + '?k=' + KEY + '&use=1#team'; }
+$('#codeSave').onclick = () => {
+  const v = cleanCode($('#tCode').value);
+  if (!/^[a-z0-9]{6,16}$/.test(v)) { toast('영어 소문자와 숫자로 6~16자를 넣어 주세요'); return; }
+  if (v === KEY) { toast('이미 같은 코드를 쓰고 있어요'); return; }
+  if (!confirm('이 기기의 팀 코드를 ' + v + '(으)로 맞춰요.\n\n이 기기의 점수판 주소를 프리즘 웹 위젯에 넣어 둔 적이 있다면, 바뀐 점수판 주소로 한 번만 다시 넣어 주세요.\n\n맞출까요?')) return;
+  useCode(v);
+};
+$('#codeCopy').onclick = () => copyText(KEY, '팀 코드');
+$('#codeSend').onclick = () => { const u = codeLink(); if (navigator.share && !isClaude()) navigator.share({title: '야구 중계 팀 코드', text: '이 주소를 열면 이 기기도 팀 코드 ' + KEY + '(으)로 맞춰져요', url: u}).catch(() => {}); else copyText(u, '팀 코드 주소'); };
+$('#codeQr').onclick = async () => {
+  const u = codeLink();
+  const ok = !isClaude() && await loadQrLib();
+  let qrHtml = '<p class="small mute">QR을 그리지 못했어요. 코드를 직접 넣어 주세요.</p>';
+  if (ok) { try { const q = qrcode(0, 'M'); q.addData(u); q.make(); qrHtml = '<div style="background:#fff;border-radius:12px;padding:10px;max-width:280px;margin:0 auto">' + q.createSvgTag({cellSize: 6, margin: 2, alt: '팀 코드 QR'}).replace('<svg ', '<svg style="width:100%;height:auto;display:block" ') + '</div>'; } catch (e) {} }
+  sheet(`<h3>팀 코드 QR</h3>${qrHtml}<p class="small" style="margin:10px 0 4px">다른 폰 카메라로 비추면 이 앱이 열리고, 그 폰도 팀 코드 <b>${esc(KEY)}</b>(으)로 맞춰져요.</p><p class="small mute" style="margin:0 0 10px">노트북처럼 카메라로 찍기 어려우면 위의 코드를 그 기기 팀 설정에 직접 넣어요.</p><button data-close style="width:100%">닫기</button>`);
 };
 $('#qrBoardTeam').onclick = showBoardQR;
 $('#copyTeamLink').onclick = () => { const u = teamLink(); if (!u) { toast('링크가 아직 없어요'); return; } copyText(u, '팀 링크'); };
@@ -1584,6 +1606,21 @@ let lp; $('#ctlBody').addEventListener('pointerdown', e => { if (e.target.closes
 
 
 show();
+// 팀 코드 맞춤 안내
+if (route !== 'board') {
+  if (adoptedMsg) setTimeout(() => toast('이 기기도 팀 코드 ' + adoptedMsg + '(으)로 맞췄어요'), 300);
+  else if (KEY !== team.code && !isClaude()) {
+    const bar = document.createElement('div'); bar.id = 'keyBar';
+    bar.style.cssText = 'position:fixed;left:10px;right:10px;bottom:10px;z-index:40;background:var(--card,#fff);color:inherit;border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 6px 24px rgba(0,0,0,.25)';
+    bar.innerHTML = `<p class="small" style="margin:0 0 8px">이 주소는 팀 코드 <b>${esc(KEY)}</b>를 써요. 이 기기에 저장된 코드는 <b>${esc(team.code)}</b>예요. 이 기기도 ${esc(KEY)}로 계속 쓸까요?</p><div class="row"><button class="primary" id="kbUse">계속 쓰기</button><button id="kbNo">이번만</button></div>`;
+    document.body.appendChild(bar);
+    $('#kbUse').onclick = () => { team.code = KEY; saveTeam(); bar.remove(); toast('이 기기도 팀 코드 ' + KEY + '(으)로 맞췄어요'); };
+    $('#kbNo').onclick = () => bar.remove();
+  } else if (FIRST_RUN && !P.get('k') && !isClaude() && route === 'home') {
+    sheet(`<h3>이미 팀 코드가 있나요?</h3><p class="small" style="margin:0 0 10px">다른 폰이나 노트북에서 이 앱을 쓰고 있다면, 그 기기의 팀 설정에 있는 팀 코드를 넣어 주세요. 그래야 점수판 주소가 같아요.</p><label for="frCode">팀 코드</label><input id="frCode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" placeholder="예: abcd1234ef"><button class="primary" id="frUse" style="width:100%;margin-top:10px">이 코드 쓰기</button><button id="frNew" data-close style="width:100%;margin-top:8px">처음이에요 (새 코드 쓰기)</button>`);
+    $('#frUse').onclick = () => { const v = cleanCode($('#frCode').value); if (!/^[a-z0-9]{6,16}$/.test(v)) { toast('영어 소문자와 숫자로 6~16자를 넣어 주세요'); return; } useCode(v, 'home'); };
+  }
+}
 }
 </script>
 </body>
