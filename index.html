@@ -12,8 +12,8 @@
 <script>try{var t=JSON.parse(localStorage.getItem('yb.theme')||'""');if((t==='light'||t==='dark')&&location.hash!=='#board')document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root{color-scheme:light dark;
---bg:light-dark(#f7f8f5,#0c1410);--card:light-dark(#ffffff,#15201b);--ink:light-dark(#13201a,#eaf1ec);--mute:light-dark(#5b6b62,#9fb2a7);
---line:light-dark(#dfe5e0,#26352d);--turf:#13553a;--turf2:#0d3f2b;--clay:#e0662a;--chalk:#ffffff;
+--bg:light-dark(#f5f7fb,#0b1120);--card:light-dark(#ffffff,#141c2e);--ink:light-dark(#141b2b,#eaeef6);--mute:light-dark(#5a6378,#a3aec4);
+--line:light-dark(#dde2ec,#263149);--turf:#1b2b4d;--turf2:#111d38;--clay:#e0662a;--chalk:#ffffff;
 --ball:#2fbf5b;--strike:#f2c230;--out:#e5483b;--warn:light-dark(#fff3d6,#3a2f12);--warnink:light-dark(#7a5300,#ffd98a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -28,7 +28,7 @@ label{display:block;font-weight:500;margin:14px 0 6px}
 a{color:var(--clay)}
 .wrap{max-width:720px;margin:0 auto;padding:16px}
 .view{display:none}.view.on{display:block}
-.top{background:repeating-linear-gradient(90deg,var(--turf) 0 56px,#165c3f 56px 112px);color:var(--chalk);position:relative;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.top{background:repeating-linear-gradient(90deg,var(--turf) 0 56px,#1f3157 56px 112px);color:var(--chalk);position:relative;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .top .wrap{padding-top:14px;padding-bottom:14px;display:flex;align-items:center;gap:10px}
 .top h2{font-size:24px;flex:1}
 .top button{background:rgba(255,255,255,.12);box-shadow:none;color:#fff;min-height:44px}
@@ -82,10 +82,10 @@ a{color:var(--clay)}
 .homemain{display:grid;gap:12px;margin-top:14px}
 .bigact{display:flex;align-items:center;gap:14px;text-align:start;min-height:86px;padding:12px 14px 12px 12px;border-radius:18px;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.14)}
 .bigact.go{background:linear-gradient(100deg,#f26b2b,#f5803a)}
-.bigact.cb{background:linear-gradient(100deg,#164d31,#1f5f3d)}
+.bigact.cb{background:linear-gradient(100deg,#16264a,#22386a)}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .duoc{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:start;padding:14px 12px 12px;min-height:168px;border-radius:18px;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.14)}
-.duoc.cb{background:linear-gradient(150deg,#164d31,#22663f)}
+.duoc.cb{background:linear-gradient(150deg,#16264a,#253c70)}
 .duoc.og{background:linear-gradient(150deg,#f26b2b,#f6913f)}
 .duoc .ic{width:52px;height:52px;margin-bottom:4px}
 .duoc .ic svg{width:52px;height:52px;display:block}
@@ -691,7 +691,7 @@ const curPit = g => g && g.rec && g.rec.pit.length ? g.rec.pit[g.rec.pit.length 
 const PC_ACTS = ['ball', 'strike', 'foul', 'out', 'next'];
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const BUILD = '20261219c';
+const BUILD = '20261219d';
 const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
