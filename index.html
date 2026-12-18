@@ -423,6 +423,11 @@ body.coverpage #boardStrip,body.coverpage #bdMeta{display:none!important}
       <p class="small mute" style="margin:6px 0 10px">다른 기기의 팀 설정에 보이는 팀 코드를 여기에 넣으면, 이 기기도 같은 코드로 맞춰져요. 영어 소문자와 숫자 6~16자예요.</p>
       <label for="tCode">다른 기기의 팀 코드</label><input id="tCode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" inputmode="text" placeholder="예: abcd1234ef">
       <div class="row"><button class="primary" id="codeSave">이 코드로 맞추기</button><button id="qrBoardTeam">점수판 QR 보기</button></div>
+      <div style="border-top:1px solid var(--line);margin:14px 0 10px"></div>
+      <b>팀 코드 바꾸기 (이 기기 정보 옮기기)</b>
+      <p class="small mute" style="margin:6px 0 10px">이 기기에 있는 팀 설정, 선수 명단, 경기 기록을 새 팀 코드로 옮겨요. 옮긴 뒤 다른 기기는 새 코드로 맞추고, 프리즘 웹 위젯에는 새 점수판 주소를 넣어 주세요. 남이 짐작하기 쉬운 코드면 다른 사람도 명단을 볼 수 있어요.</p>
+      <label for="tNewCode">새 팀 코드</label><input id="tNewCode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" placeholder="영어 소문자와 숫자 6~16자">
+      <button id="codeMove" style="width:100%;margin-top:8px">이 기기 정보를 새 코드로 옮기기</button>
     </div>
     <div class="card" style="margin-top:12px">
       <b>다른 학부모와 같이 쓰기</b>
@@ -686,7 +691,7 @@ const curPit = g => g && g.rec && g.rec.pit.length ? g.rec.pit[g.rec.pit.length 
 const PC_ACTS = ['ball', 'strike', 'foul', 'out', 'next'];
 
 /* ---------- sync: db (Claude 안) / 실시간 서버 (따로 올린 경우) / 이 폰만 ---------- */
-const BUILD = '20261218y';
+const BUILD = '20261218z';
 const Sync = {mode: 'local', state: 'loc', db: null, mq: null, topic: '', lastRx: 0, everRx: false, lastPub: 0, downSince: 0, lastKick: 0};
 function setChip(state, text) {
   Sync.state = state;
@@ -794,7 +799,7 @@ function connectMq() {
     if (Sync.mq) { const old = Sync.mq; Sync.mq = null; try { old.end(true); } catch (e) {} }
     const c = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {reconnectPeriod: 3000, connectTimeout: 10000, keepalive: 20, clean: true});
     Sync.mq = c; Sync.downSince = Date.now();
-    c.on('connect', () => { if (Sync.mq !== c) return; Sync.downSince = 0; setChip('ok', '연결됨'); c.subscribe(Sync.topic, {qos: 1}); c.subscribe(rtcBase() + '/#', {qos: 0}); c.subscribe(batTopic(), {qos: 0}); c.subscribe(teamTopic(), {qos: 1}); if (route === 'team') renderTeamSync(); if (route !== 'board') { c.subscribe(rosterTopic(), {qos: 1}); c.subscribe(gamesTopic(), {qos: 1}); if (matches.length) setTimeout(() => pushGames(true), 3000); clearTimeout(teamSettle.t); pushTeam.wait = true; teamSettle.t = setTimeout(() => { if (Sync.mq === c) teamSettle(); }, 3500); } if (route === 'board' && !COVER_PAGE) { batStart(); batPub(); rtcSend('toCtl', {k: 'hello'}); } if (Mic.on) micOffer(); if (route === 'control' && live && !live.final && !isPractice()) setTimeout(() => { if (Sync.mq === c && c.connected && route === 'control' && live && !live.final && !isPractice()) publish(live); }, 2500); });
+    c.on('connect', () => { if (Sync.mq !== c) return; Sync.downSince = 0; setChip('ok', '연결됨'); c.subscribe(Sync.topic, {qos: 1}); c.subscribe(rtcBase() + '/#', {qos: 0}); c.subscribe(batTopic(), {qos: 0}); c.subscribe(teamTopic(), {qos: 1}); if (route === 'team') renderTeamSync(); if (route !== 'board') { c.subscribe(rosterTopic(), {qos: 1}); c.subscribe(gamesTopic(), {qos: 1}); if (matches.length) setTimeout(() => pushGames(true), 3000); clearTimeout(teamSettle.t); if (LS.get('yb.move', '') === KEY) { LS.set('yb.move', ''); pushTeam.wait = false; pushTeam(true); pushGames(true); setTimeout(() => toast('팀 코드 ' + KEY + '(으)로 옮겼어요. 다른 기기는 이 코드로 맞춰 주세요'), 300); } else { pushTeam.wait = true; teamSettle.t = setTimeout(() => { if (Sync.mq === c) teamSettle(); }, 3500); } } if (route === 'board' && !COVER_PAGE) { batStart(); batPub(); rtcSend('toCtl', {k: 'hello'}); } if (Mic.on) micOffer(); if (route === 'control' && live && !live.final && !isPractice()) setTimeout(() => { if (Sync.mq === c && c.connected && route === 'control' && live && !live.final && !isPractice()) publish(live); }, 2500); });
     c.on('reconnect', () => { if (Sync.mq === c) setChip('loc', '다시 연결 중'); });
     c.on('offline', () => { if (Sync.mq !== c) return; if (!Sync.downSince) Sync.downSince = Date.now(); setChip('err', '연결 끊김'); });
     c.on('close', () => { if (Sync.mq === c && !Sync.downSince) Sync.downSince = Date.now(); });
@@ -1696,6 +1701,18 @@ $('#codeSave').onclick = () => {
   if (v === KEY) { toast('이미 같은 코드를 쓰고 있어요'); return; }
   if (!confirm('이 기기의 팀 코드를 ' + v + '(으)로 맞춰요.\n\n이 기기의 점수판 주소를 프리즘 웹 위젯에 넣어 둔 적이 있다면, 바뀐 점수판 주소로 한 번만 다시 넣어 주세요.\n\n맞출까요?')) return;
   useCode(v);
+};
+$('#codeMove').onclick = () => {
+  const v = cleanCode($('#tNewCode').value);
+  if (!/^[a-z0-9]{6,16}$/.test(v)) { toast('영어 소문자와 숫자로 6~16자를 넣어 주세요'); return; }
+  if (v === KEY) { toast('이미 이 코드를 쓰고 있어요'); return; }
+  if (!confirm(`이 기기의 팀 설정(${team.name || '이름 없음'}), 선수 ${team.players.length}명, 경기 기록 ${matches.filter(m => !m.del).length}개를 새 팀 코드 ${v}(으)로 옮길까요?\n\n옮긴 뒤 다른 폰과 노트북은 새 코드로 맞추고, 프리즘 웹 위젯에는 바뀐 점수판 주소를 넣어 주세요.`)) return;
+  // 새 코드에서는 이 기기 정보가 가장 새 정보가 되도록 시각을 지금으로 바꿔요
+  const now = Date.now(); for (const f of SF) team.ft[f] = blankF(f, team[f]) ? 0 : now;
+  team.t = now; team.rosterT = now; team.code = v; storeTeam();
+  LS.set('yb.move', v); LS.set('yb.adopt', '');
+  if (isClaude() || !location.protocol.startsWith('http')) { location.reload(); return; }
+  location.href = baseUrl() + '?k=' + v + '#team';
 };
 $('#codeCopy').onclick = () => copyText(KEY, '팀 코드');
 $('#codeSend').onclick = () => { const u = codeLink(); if (navigator.share && !isClaude()) navigator.share({title: '야구 중계 팀 코드', text: '이 주소를 열면 이 기기도 팀 코드 ' + KEY + '(으)로 맞춰져요', url: u}).catch(() => {}); else copyText(u, '팀 코드 주소'); };
